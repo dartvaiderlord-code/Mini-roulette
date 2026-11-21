@@ -59,7 +59,7 @@ func TestRulesSpectatorAndRematch(t *testing.T) {
 	if g.move(b, c, before-1, false) == "" || g.move(a, b, before, false) == "" || g.move(b, -8, before, false) == "" || g.Revision != before {
 		t.Fatal("invalid move mutated state")
 	}
-	if e := g.move(b, c, g.Revision, false); e != "" || (g.Turn != a && g.Turn != b) || g.Round != 2 || g.byID(c).Alive || !g.Shot.Hit {
+	if e := g.move(b, c, g.Revision, false); e != "" || g.Turn != a || g.Round != 2 || g.byID(c).Alive || !g.Shot.Hit {
 		t.Fatal("hit", e, g.State)
 	}
 	if g.move(c, a, g.Revision, false) == "" || g.move(g.Turn, c, g.Revision, false) == "" {
@@ -69,23 +69,30 @@ func TestRulesSpectatorAndRematch(t *testing.T) {
 	if e := g.move(g.Turn, a, g.Revision, false); e != "" || g.Phase != "end" || g.Winner != b {
 		t.Fatal("finish", e)
 	}
-	if g.returnLobby(b) == "" || g.returnLobby(a) != "" || g.start(a) != "" || g.survivors() != 3 || g.Round != 1 {
+	if g.returnLobby(-1) == "" || g.returnLobby(g.Host) != "" || g.start(g.Host) != "" || g.survivors() != 3 || g.Round != 1 {
 		t.Fatal("rematch")
 	}
 }
 func TestLobbyAndDeparture(t *testing.T) {
 	g := match(t, 5)
-	a, b := g.Players[0].ID, g.Players[1].ID
+	a := g.Host
+	index := 0
+	for g.Players[index].ID != a {
+		index++
+	}
+	b := g.Players[(index+1)%len(g.Players)].ID
 	if p, _ := g.join("late", false); p != nil {
 		t.Fatal("late join")
 	}
 	g.Turn = a
 	g.leave(a)
-	if g.Host != b || g.Turn != b || g.byID(a).Alive {
+	if g.Host == a || g.Turn != b || g.byID(a).Alive {
 		t.Fatal("host departure")
 	}
-	for _, p := range g.Players[2:] {
-		g.leave(p.ID)
+	for _, p := range g.Players {
+		if p.ID != b && p.ID != a {
+			g.leave(p.ID)
+		}
 	}
 	if g.Winner != b {
 		t.Fatal("remaining player should win")
@@ -187,7 +194,7 @@ func TestRoomPlaylistAndConductor(t *testing.T) {
 	if g.Radio.Track.File == last {
 		t.Fatal("shuffle repeated across bags")
 	}
-	if g.changeRadio(g.Players[1].ID, "youtube", false, 0) == "" {
+	if g.changeRadio(-1, "youtube", false, 0) == "" {
 		t.Fatal("guest changed mode")
 	}
 	if g.changeRadio(g.Host, "youtube", false, 0) != "" || g.radioDue(g.Radio.Starts+3600000) {
@@ -202,40 +209,91 @@ func TestRoomPlaylistAndConductor(t *testing.T) {
 	}
 }
 
-func TestRoundOpenersIncludeEveryEligibleSeat(t *testing.T) {
-	for seats := 2; seats <= 5; seats++ {
-		first, next, rematch := map[int]bool{}, map[int]bool{}, map[int]bool{}
-		for seed := int64(1); seed <= 128; seed++ {
+func TestSessionSeatingAndClockwiseTurns(t *testing.T) {
+	for n := 2; n <= 5; n++ {
+		hostSeats, openers, rematchOpeners := map[int]bool{}, map[int]bool{}, map[int]bool{}
+		for seed := int64(0); seed < 128; seed++ {
 			g := NewRoom(rand.New(rand.NewSource(seed)))
-			for i := 0; i < seats; i++ {
-				g.join("гость", i%2 == 1)
+			for i := 0; i < n; i++ {
+				g.join("гость", i != 0)
 			}
 			if e := g.start(g.Host); e != "" {
 				t.Fatal(e)
 			}
-			first[g.Turn] = true
+			seats := append([]*Player(nil), g.Players...)
+			for i, p := range seats {
+				if p.ID == g.Host {
+					hostSeats[i] = true
+				}
+			}
+			openers[g.Turn] = true
 			for g.Phase == "match" {
-				victim := g.Players[g.Round-1].ID
+				actor := g.Turn
+				i := 0
+				for seats[i].ID != actor {
+					i++
+				}
+				next := func(start int, skip int) int {
+					for j := 1; j <= n; j++ {
+						p := seats[(start+j)%n]
+						if p.Alive && p.ID != skip {
+							return p.ID
+						}
+					}
+					return -1
+				}
+				target := actor
+				if (seed+int64(g.Round))%2 == 0 {
+					target = next(i, 0)
+				}
+				want := next(i, target)
 				g.device.Magazine = &Ring{slots: []*Charge{{Effect: "burst"}}}
-				if e := g.move(g.Turn, victim, g.Revision, false); e != "" {
+				if e := g.move(actor, target, g.Revision, false); e != "" {
 					t.Fatal(e)
 				}
-				if g.Phase == "match" {
-					if !g.byID(g.Turn).Alive {
-						t.Fatalf("eliminated opener at round %d", g.Round)
-					}
-					if g.Round == 2 {
-						next[g.Turn] = true
-					}
+				if g.Phase == "match" && g.Turn != want {
+					t.Fatalf("after %d -> %d got %d, want %d", actor, target, g.Turn, want)
 				}
 			}
-			if g.returnLobby(g.Host) != "" || g.start(g.Host) != "" || g.Round != 1 {
+			if g.returnLobby(g.Host) != "" || g.start(g.Host) != "" {
 				t.Fatal("rematch")
 			}
-			rematch[g.Turn] = true
+			rematchOpeners[g.Turn] = true
+			for i, p := range seats {
+				if g.Players[i] != p {
+					t.Fatal("seat changed within session")
+				}
+			}
 		}
-		if len(first) != seats || len(rematch) != seats || (seats > 2 && len(next) != seats-1) {
-			t.Fatalf("%d seats, opener coverage first %v, second %v, rematch %v", seats, first, next, rematch)
+		if len(hostSeats) != n || len(openers) != n || len(rematchOpeners) != n {
+			t.Fatalf("incomplete seat/opener coverage for %d players", n)
 		}
+	}
+}
+
+func TestSharedYouTubeSources(t *testing.T) {
+	g := match(t, 2)
+	g.changeRadio(g.Host, "youtube", false, 0)
+	for _, bad := range []string{"file:///tmp/song", "https://youtube.com.example/live/12345678901", "https://www.youtube.com/watch?v=short", "https://youtube.com/@radio"} {
+		if g.setYouTube(g.Host, bad) == "" {
+			t.Fatalf("invalid source %q", bad)
+		}
+	}
+	if g.setYouTube(-1, "https://youtu.be/0123456789a") == "" {
+		t.Fatal("guest changed source")
+	}
+	for _, link := range []string{"https://www.youtube.com/live/0123456789a?si=example", "https://youtu.be/0123456789a", "https://m.youtube.com/watch?v=0123456789a"} {
+		seq := g.Radio.Seq
+		if e := g.setYouTube(g.Host, link); e != "" || g.Radio.YouTube.Video != "0123456789a" || g.Radio.Seq <= seq || g.Radio.Index != 0 {
+			t.Fatal(link, e, g.Radio)
+		}
+	}
+	if e := g.setYouTube(g.Host, "https://youtube.com/watch?v=0123456789a&list=PLcustom987"); e != "" || g.Radio.YouTube.Playlist != "PLcustom987" || g.Radio.YouTube.Video != "" {
+		t.Fatal(e, g.Radio)
+	}
+	g.changeRadio(g.Host, "offline", false, 0)
+	g.changeRadio(g.Host, "youtube", false, 0)
+	if g.Radio.YouTube.Playlist != "PLcustom987" {
+		t.Fatal("lost source")
 	}
 }

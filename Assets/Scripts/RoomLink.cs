@@ -55,7 +55,7 @@ namespace Carousel
     [Serializable]
     public class Command
     {
-        public string type, name, mode;
+        public string type, name, mode, url;
         public int seq;
         public int protocol = 1, target, revision;
         public bool spin;

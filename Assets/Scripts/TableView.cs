@@ -7,10 +7,11 @@ namespace Carousel
 {
     public sealed partial class Stage
     {
-        Transform glove, cuff, wrist;
+        Transform glove, cuff, wrist, viewRig;
         Fighter gloveOwner;
         int viewSeat;
-        float yaw, pitch;
+        float yaw, pitch, selfBlend;
+        public bool AimingAtSelf { get; set; }
         public int FieldOfView = 72;
         public bool Turning => Time.time < spinUntil;
         public bool Acting => Time.time < step;
@@ -22,6 +23,7 @@ namespace Carousel
             if (cast.TryGetValue(viewSeat, out var old))
                 old.Root.gameObject.SetActive(true);
             viewSeat = id;
+            selfBlend = 0;
             if (!cast.TryGetValue(id, out var player))
                 return;
             player.Root.gameObject.SetActive(false);
@@ -86,9 +88,12 @@ namespace Carousel
         void PositionProp(Vector3 rest, Vector3 direction, Fighter holder)
         {
             bool holding = viewSeat != 0 && (Time.time < step ? propActor : active) == viewSeat;
-            Transform anchor = holding ? Eye.transform : transform;
+            Transform anchor = holding ? viewRig : transform;
             if (prop.parent != anchor)
+            {
                 prop.SetParent(anchor, true);
+                prop.localScale = V(1, 1, 1);
+            }
             if (holder != gloveOwner)
             {
                 gloveOwner?.HoldProp(false);
@@ -108,11 +113,23 @@ namespace Carousel
                 float tilt = Mathf.Sin(Mathf.PI * phase);
                 // Anchor the display pose in screen space across the supported vertical FOV range.
                 float framing = (float)(Math.Tan(Eye.fieldOfView * Math.PI / 360) / Math.Tan(72 * Math.PI / 360));
-                prop.localPosition = V(.26f * framing, -.145f * framing + .035f * tilt, .71f - .045f * recoil);
-                prop.localRotation = Quaternion.Euler(-4 - 13 * recoil - 9 * tilt, -26, -8 - 22 * tilt);
+                bool self = Acting ? propActor == propTarget : AimingAtSelf;
+                float travel = Time.deltaTime / .32f;
+                selfBlend = self ? Mathf.Min(1, selfBlend + travel) : Mathf.Max(0, selfBlend - travel);
+                float blend = selfBlend * selfBlend * (3 - 2 * selfBlend);
+                float dip = Mathf.Sin(blend * Mathf.PI);
+                var restPose = V(.26f * framing, -.145f * framing + .035f * tilt, .71f - .045f * recoil);
+                // The sleeve extends through the bottom of the frame throughout the turn.
+                var selfPose = V(.055f, -.43f, .82f);
+                float scale = Mathf.Lerp(1, framing, blend);
+                viewRig.localScale = V(scale, scale, 1);
+                prop.localPosition = Vector3.Lerp(restPose, selfPose, blend) - Vector3.up * (.26f * framing * dip);
+                prop.localRotation = Quaternion.Euler(Mathf.Lerp(-4 - 9 * tilt, -33, blend) - 13 * recoil,
+                    -26 - 149 * blend, Mathf.Lerp(-8 - 22 * tilt, -11, blend));
                 return;
             }
 
+            selfBlend = 0;
             if (direction.sqrMagnitude > .001f)
                 prop.rotation = Quaternion.Slerp(prop.rotation, Quaternion.LookRotation(direction), Time.deltaTime * 12);
             Vector3 target = holder == null ? rest : rest - (wrist.position - prop.position);
@@ -124,6 +141,7 @@ namespace Carousel
 
         Transform MakeProp()
         {
+            viewRig = Group(Eye.transform, "Вид от первого лица", Vector3.zero);
             var root = Group(transform, "Револьвер", V(0, 1.34f, 0));
             var model = ModelLibrary.Load("Revolver");
             model.Attach("frame", root);

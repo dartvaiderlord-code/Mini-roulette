@@ -14,6 +14,7 @@ namespace Carousel
     [Serializable] internal class WebStation
     {
         public bool active,host;
+        public string playlist,video;
         public int seq,index,volume;
         public long starts;
     }

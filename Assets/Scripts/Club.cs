@@ -136,6 +136,7 @@ namespace Carousel
                     }
 
                     notice = e.message;
+                    if (radioPanel) mediaMessage = e.message;
                     pending = false;
                     continue;
                 }

@@ -16,6 +16,16 @@ namespace UnityEngine
     {
         public float spatialBlend;
         AudioClip current;
+        float gain = 1, clipGain = 1;
+        public float volume
+        {
+            set
+            {
+                gain = value;
+                if (current != null && current.loaded)
+                    Raylib.SetSoundVolume(current.sound, gain * clipGain);
+            }
+        }
         public bool isPlaying => current != null && current.loaded && Raylib.IsSoundPlaying(current.sound);
 
         public void Stop()
@@ -29,7 +39,8 @@ namespace UnityEngine
             if (!clip.loaded)
                 return;
             current = clip;
-            Raylib.SetSoundVolume(clip.sound, volume);
+            clipGain = volume;
+            Raylib.SetSoundVolume(clip.sound, gain * clipGain);
             Raylib.PlaySound(clip.sound);
         }
     }

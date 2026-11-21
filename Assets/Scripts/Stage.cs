@@ -95,6 +95,12 @@ namespace Carousel
 #endif
         }
 
+        void Wall(Vector3 at, Vector3 size, int color)
+        {
+            var wall = Box(transform, at, size, color);
+            wall.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        }
+
         void Room()
         {
             Box(transform, V(0, -.16f, 0), V(22, .3f, 22), 0xE8CD99);
@@ -102,15 +108,15 @@ namespace Carousel
                 for (int z = -4; z <= 4; z++)
                     if ((x + z) % 2 == 0)
                         Box(transform, V(x * 1.5f, -.005f, z * 1.5f), V(1.49f, .011f, 1.49f), 0xE4BD8B);
-            Box(transform, V(0, 3.3f, 5.4f), V(22, 6.6f, .2f), 0xF0D9A7);
-            Box(transform, V(0, 1.0f, 5.24f), V(22, 2, .14f), 0x6A9F9A);
+            Wall(V(0, 3.3f, 5.4f), V(22, 6.6f, .2f), 0xF0D9A7);
+            Wall(V(0, 1.0f, 5.24f), V(22, 2, .14f), 0x6A9F9A);
             Box(transform, V(0, 2.02f, 5.13f), V(22, .105f, .15f), Cream);
             for (int i = -12; i <= 12; i++)
                 Box(transform, V(i * .7f, .98f, 5.13f), V(.028f, 1.94f, .05f), 0x578C88);
             for (int s = -1; s <= 1; s += 2)
             {
-                Box(transform, V(s * 7, 3, -1.5f), V(.2f, 6, 13.8f), 0xF3DEAD);
-                Box(transform, V(s * 7, 1, -1.5f), V(.24f, 2, 13.8f), 0x75A4A0);
+                Wall(V(s * 7, 3, -1.5f), V(.2f, 6, 13.8f), 0xF3DEAD);
+                Wall(V(s * 7, 1, -1.5f), V(.24f, 2, 13.8f), 0x75A4A0);
                 Box(transform, V(s * 6.86f, 2.03f, -1.5f), V(.13f, .095f, 13.8f), Cream);
                 for (int j = -3; j <= 2; j++)
                 {
@@ -133,8 +139,8 @@ namespace Carousel
 
             var ceiling = Box(transform, V(0, 6.09f, -1.5f), V(14.25f, .2f, 13.98f), 0xF4E5BD);
             ceiling.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            Box(transform, V(0, 3, -8.4f), V(14, 6, .18f), 0xEBCFA0);
-            Box(transform, V(0, 1, -8.26f), V(14, 2, .14f), 0x79A9A2);
+            Wall(V(0, 3, -8.4f), V(14, 6, .18f), 0xEBCFA0);
+            Wall(V(0, 1, -8.26f), V(14, 2, .14f), 0x79A9A2);
             for (int j = -4; j <= 4; j++)
             {
                 var tile = Box(transform, V(j * 1.36f, 2.85f, -8.23f), V(.54f, .54f, .08f), Fighter.Colors[(j + 5) % 5]);

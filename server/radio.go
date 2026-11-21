@@ -10,7 +10,9 @@ import (
 	"encoding/json"
 	"io"
 	"net"
+	"net/url"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -41,13 +43,71 @@ func init() {
 	}
 }
 
+const defaultPlaylist = "PL_if7n6yJWsmkVnH_jh6eyTuo5J3dzajU"
+
+type youtubeSource struct {
+	Playlist string `json:"playlist,omitempty"`
+	Video    string `json:"video,omitempty"`
+}
+
+var playlistID = regexp.MustCompile(`^[a-zA-Z0-9_-]{2,128}$`)
+var videoID = regexp.MustCompile(`^[a-zA-Z0-9_-]{11}$`)
+
+func parseYouTube(raw string) (youtubeSource, bool) {
+	raw = strings.TrimSpace(raw)
+	if !strings.Contains(raw, "://") {
+		raw = "https://" + raw
+	}
+	u, err := url.Parse(raw)
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.User != nil || u.Port() != "" {
+		return youtubeSource{}, false
+	}
+	path := strings.Trim(u.Path, "/")
+	var video string
+	switch strings.ToLower(u.Hostname()) {
+	case "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com":
+		if path == "watch" || path == "playlist" {
+			if list := u.Query().Get("list"); list != "" {
+				return youtubeSource{Playlist: list}, playlistID.MatchString(list)
+			}
+			if path == "watch" {
+				video = u.Query().Get("v")
+			}
+		} else if strings.HasPrefix(path, "live/") || strings.HasPrefix(path, "embed/") {
+			_, video, _ = strings.Cut(path, "/")
+		}
+	case "youtu.be":
+		if list := u.Query().Get("list"); list != "" {
+			return youtubeSource{Playlist: list}, playlistID.MatchString(list)
+		}
+		video = path
+	}
+	return youtubeSource{Video: video}, videoID.MatchString(video)
+}
+
+func (g *Room) setYouTube(id int, raw string) string {
+	r := g.Radio
+	if id != g.Host || r.Broken || r.Mode != "youtube" {
+		return "Источник может изменить ведущий в режиме YouTube"
+	}
+	source, ok := parseYouTube(raw)
+	if !ok {
+		return "Введите ссылку YouTube на плейлист или трансляцию"
+	}
+	r.YouTube = source
+	r.Index = 0
+	g.playNext(time.Now().UnixMilli(), false)
+	return ""
+}
+
 type station struct {
-	Mode   string `json:"mode"`
-	Seq    int    `json:"seq"`
-	Broken bool   `json:"broken"`
-	Starts int64  `json:"starts"`
-	Index  int    `json:"index"`
-	Track  track  `json:"track"`
+	YouTube youtubeSource `json:"youtube"`
+	Mode    string        `json:"mode"`
+	Seq     int           `json:"seq"`
+	Broken  bool          `json:"broken"`
+	Starts  int64         `json:"starts"`
+	Index   int           `json:"index"`
+	Track   track         `json:"track"`
 }
 type recording struct {
 	track
@@ -77,7 +137,7 @@ func (g *Room) playNext(now int64, gap bool) {
 			r.Track = g.custom.track
 		}
 	case "youtube":
-		if gap {
+		if gap && r.YouTube.Video == "" {
 			r.Index++
 		}
 		r.Track = track{Title: "YouTube"}

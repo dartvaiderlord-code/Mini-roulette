@@ -10,7 +10,8 @@ using UnityEngine;
 namespace Carousel
 {
     [Serializable] public class RadioTrack { public string file,title; public long duration; public float bpm,beatOffset; }
-    [Serializable] public class Station { public string mode; public int seq,index; public long starts; public bool broken; public RadioTrack track; }
+    [Serializable] public class YouTubeSource { public string playlist,video; }
+    [Serializable] public class Station { public string mode; public int seq,index; public long starts; public bool broken; public RadioTrack track; public YouTubeSource youtube; }
     [Serializable] internal class TransferRequest { public string type,ticket,file,name; public int size; }
     [Serializable] internal class TransferReply { public bool ready=false,ok=false; public int size=0; public string error=null; }
 

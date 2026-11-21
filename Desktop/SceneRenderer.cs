@@ -60,13 +60,24 @@ internal sealed unsafe class SceneRenderer : IDisposable
             vec3 p=pos-origin,n=normalize(norm);
             vec2 uv=vec2(dot(p,basisX),dot(p,basisY))/15.0+0.5;
             float facing=max(dot(n,-forwardDir),0.0);
-            float d=dot(p,forwardDir)-0.014-0.025*(1.0-facing);
+            // Compare against the receiver plane at each tap's actual texel center.
+            ivec2 size=textureSize(shadeMap,0), base=ivec2(floor(uv*vec2(size)));
+            float d=dot(p,forwardDir);
+            vec2 slope=vec2(0.0);
+            float nd=dot(n,forwardDir);
+            if(abs(nd)>0.04) slope=-vec2(dot(n,basisX),dot(n,basisY))/nd;
             float visibility=0.0;
             for(int i=-1;i<=1;i++) for(int j=-1;j<=1;j++){
-                vec2 packedDepth=texture(shadeMap,uv+vec2(i,j)/1024.0).rg;
-                visibility+=step(d,40.0*(packedDepth.x+packedDepth.y/255.0))/9.0;
+                ivec2 texel=base+ivec2(i,j);
+                if(any(lessThan(texel,ivec2(0))) || any(greaterThanEqual(texel,size))) {
+                    visibility+=1.0/9.0;
+                    continue;
+                }
+                vec2 offset=((vec2(texel)+0.5)/vec2(size)-uv)*15.0;
+                vec2 depth=texelFetch(shadeMap,texel,0).rg;
+                float receiver=d+dot(slope,offset)-0.008;
+                visibility+=step(receiver,40.0*(depth.x+depth.y/255.0))/9.0;
             }
-            if(any(lessThan(uv,vec2(0.0)))||any(greaterThan(uv,vec2(1.0)))) visibility=1.0;
             vec3 fill=vec3(.70,.71,.70)+.09*n.y;
             vec3 sunlight=vec3(.42,.37,.30)*facing*visibility;
             vec3 towardFlash = flash.xyz-pos;

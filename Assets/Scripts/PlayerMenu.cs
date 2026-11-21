@@ -15,10 +15,10 @@ namespace Carousel
         {
             "Спуск",
             "Прокрутка",
-            "Своя цель (удерживать)"
+            "Прицелиться в себя"
         };
         readonly int[] keys = new int[3];
-        int volume = 85, sensitivity = 100, fov = 72, binding = -1, spinSequence;
+        int volume = 85, speakerVolume = 100, sensitivity = 100, fov = 72, binding = -1, spinSequence;
         bool options, captured, selfAim;
         float allowInputAt;
         bool LiveView => table != null && table.phase == "match" && table.Find(me).alive;
@@ -51,6 +51,7 @@ namespace Carousel
             if (rateIndex < 0) rateIndex = 1;
             ApplyRate();
             volume = Limit(PlayerPrefs.GetInt("volume", 85), 0, 100);
+            speakerVolume = Limit(PlayerPrefs.GetInt("speakerVolume", 100), 0, 100);
             AudioListener.volume = volume / 100f;
             Screen.fullScreen = PlayerPrefs.GetInt("fullscreen", Screen.fullScreen ? 1 : 0) != 0;
             stage.FieldOfView = fov;
@@ -66,6 +67,9 @@ namespace Carousel
             ApplyRate();
             PlayerPrefs.SetInt("fps", Rates[rateIndex]);
             PlayerPrefs.SetInt("volume", volume);
+            PlayerPrefs.SetInt("speakerVolume", speakerVolume);
+            radioNoise.volume = speakerVolume / 100f;
+            nextWebState = 0;
             AudioListener.volume = volume / 100f;
             PlayerPrefs.Save();
             stage.FieldOfView = fov;
@@ -100,6 +104,7 @@ namespace Carousel
 
         void Update()
         {
+            stage.AimingAtSelf = false;
             PollLink();
             TickRadio();
             if (PlayControls.FullscreenPressed()) ToggleFullscreen();
@@ -148,6 +153,7 @@ namespace Carousel
             PlayControls.Delta(out float dx, out float dy);
             stage.Look(dx * .00145f * sensitivity, dy * .00145f * sensitivity);
             selfAim = PlayControls.Key(keys[2], true);
+            stage.AimingAtSelf = selfAim;
             target = selfAim ? me : stage.AimedSeat();
             if (pending || table.turn != me || Time.realtimeSinceStartup < allowInputAt || stage.Acting)
                 return;
@@ -167,8 +173,8 @@ namespace Carousel
 
         void OptionsUI()
         {
-            float x = (width - 490) / 2, y = (height - 627) / 2;
-            Panel(x, y, 490, 627);
+            float x = (width - 490) / 2, y = (height - 674) / 2;
+            Panel(x, y, 490, 674);
             Fill(x + 2, y + 2, 486, 56, Sea);
             Label(x + 22, y + 6, 442, 44, "Настройки", 25, Paper, true);
             for (int i = 0; i < 3; i++)
@@ -185,30 +191,32 @@ namespace Carousel
             Stepper("Чувствительность", sensitivity + " %", y + 217, 10, 20, 250, ref sensitivity);
             Stepper("Поле зрения", fov + "°", y + 264, 5, 50, 105, ref fov);
             Stepper("Общая громкость", volume + " %", y + 311, 5, 0, 100, ref volume);
-            Label(x + 23, y + 359, 230, 36, "Режим экрана · F11", 17);
-            if (Button(x + 251, y + 359, 216, 35, Screen.fullScreen ? "Полный экран" : "В окне"))
+            Stepper("Громкость колонки", speakerVolume + " %", y + 358, 5, 0, 100, ref speakerVolume);
+            Label(x + 23, y + 406, 230, 36, "Режим экрана · F11", 17);
+            if (Button(x + 251, y + 406, 216, 35, Screen.fullScreen ? "Полный экран" : "В окне"))
                 ToggleFullscreen();
-            Stepper("Лимит FPS", Rates[rateIndex] == 0 ? "Без лимита" : Rates[rateIndex].ToString(), y + 406, 1, 0, Rates.Length-1, ref rateIndex);
-            ToggleMild(x + 23, y + 455);
-            if (Button(x + 285, y + 455, 182, 31, "По умолчанию", Muted))
+            Stepper("Лимит FPS", Rates[rateIndex] == 0 ? "Без лимита" : Rates[rateIndex].ToString(), y + 453, 1, 0, Rates.Length-1, ref rateIndex);
+            ToggleMild(x + 23, y + 502);
+            if (Button(x + 285, y + 502, 182, 31, "По умолчанию", Muted))
             {
                 Array.Copy(defaults, keys, 3);
                 sensitivity = 100;
                 fov = 72;
                 volume = 85;
+                speakerVolume = 100;
                 rateIndex = 1;
                 binding = -1;
                 SaveControls();
             }
 
-            if (table?.radio != null && Button(x + 23, y + 505, 444, 36, "Колонка  ·  " + RadioModeName(table.radio.mode)))
+            if (table?.radio != null && Button(x + 23, y + 552, 444, 36, "Колонка  ·  " + RadioModeName(table.radio.mode)))
             {
                 radioPanel = true;
                 binding = -1;
             }
-            if (Button(x + 23, y + 565, 218, 44, table == null ? "Назад" : "Продолжить", Sea))
+            if (Button(x + 23, y + 612, 218, 44, table == null ? "Назад" : "Продолжить", Sea))
                 Settings(false);
-            if (table != null && Button(x + 251, y + 565, 216, 44, "Покинуть комнату", Vermilion))
+            if (table != null && Button(x + 251, y + 612, 216, 44, "Покинуть комнату", Vermilion))
             {
                 Settings(false);
                 Leave();
@@ -245,11 +253,9 @@ namespace Carousel
             Fill(cx - 1, cy - 9, 2, 5, color);
             Fill(cx - 1, cy + 4, 2, 5, color);
             if (target != 0)
-                Label(cx - 150, cy + 11, 300, 27, selfAim ? "Своё место" : target == Stage.SpeakerTarget ? "Колонка" : table.Find(target)?.name, 17, Paper, true, TextAnchor.MiddleCenter);
-            Fill(22, height - 63, width - 44, 41, Dark);
-            string hint = PlayControls.Name(keys[0]) + "  Спуск     " + PlayControls.Name(keys[1]) + "  Крутить     " + PlayControls.Name(keys[2]) + "  Своя цель     Esc  Меню";
-            Label(36, height - 60, width * .64f, 35, hint, 16, Paper);
-            Label(width * .59f, height - 60, width * .41f - 38, 35, notice, 15, Gold, false, TextAnchor.MiddleRight);
+                Label(cx - 150, cy + 11, 300, 27, selfAim ? "Ты" : target == Stage.SpeakerTarget ? "Колонка" : table.Find(target)?.name, 17, Paper, true, TextAnchor.MiddleCenter);
+            if (!string.IsNullOrEmpty(notice))
+                Label(36, 93, width - 72, 28, notice, 15, Paper);
         }
     }
 }

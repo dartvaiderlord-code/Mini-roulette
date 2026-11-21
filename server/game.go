@@ -80,12 +80,13 @@ type Room struct {
 	rng    *rand.Rand
 	device Device
 	serial int
+	seated bool
 	custom *recording
 	mix    []int
 }
 
 func NewRoom(rng *rand.Rand) *Room {
-	g := &Room{State: State{Radio: &station{Mode: "offline"}, IndependentSpin: true, Phase: "lobby", Turn: -1, Winner: -1, Host: -1}, rng: rng, device: Device{"Карусель", &Ring{slots: make([]*Charge, 6)}, Charge{"burst"}}}
+	g := &Room{State: State{Radio: &station{Mode: "offline", YouTube: youtubeSource{Playlist: defaultPlaylist}}, IndependentSpin: true, Phase: "lobby", Turn: -1, Winner: -1, Host: -1}, rng: rng, device: Device{"Карусель", &Ring{slots: make([]*Charge, 6)}, Charge{"burst"}}}
 	g.playNext(time.Now().UnixMilli(), false)
 	return g
 }
@@ -130,24 +131,21 @@ func (g *Room) start(id int) string {
 	if id != g.Host || g.Phase != "lobby" || len(g.Players) < 2 {
 		return "Старт доступен ведущему при двух участниках"
 	}
+	if !g.seated {
+		g.rng.Shuffle(len(g.Players), func(i, j int) {
+			g.Players[i], g.Players[j] = g.Players[j], g.Players[i]
+		})
+		g.seated = true
+	}
 	g.Phase = "match"
-	g.beginRound()
+	g.Turn = g.Players[g.rng.Intn(len(g.Players))].ID
+	g.Round = 1
+	g.device.Magazine.Refill(g.rng, g.device.Load)
 	g.SpinSeq, g.SpinActor = 0, 0
 	g.Shot = nil
 	g.Winner = -1
 	g.Revision++
 	return ""
-}
-func (g *Room) beginRound() {
-	var candidates []int
-	for _, p := range g.Players {
-		if p.Alive && p.Connected {
-			candidates = append(candidates, p.ID)
-		}
-	}
-	g.Turn = candidates[g.rng.Intn(len(candidates))]
-	g.Round++
-	g.device.Magazine.Refill(g.rng, g.device.Load)
 }
 func (g *Room) survivors() int {
 	n := 0
@@ -214,12 +212,11 @@ func (g *Room) move(id, target, revision int, spin bool) string {
 	} else if hit {
 		p.Alive = false
 	}
-	g.settle(id, target != id)
+	g.settle(id, hit || target != id)
 	if hit && g.Phase == "match" {
-		if box {
-			g.device.Magazine.Refill(g.rng, g.device.Load)
-		} else {
-			g.beginRound()
+		g.device.Magazine.Refill(g.rng, g.device.Load)
+		if !box {
+			g.Round++
 		}
 	}
 	return ""

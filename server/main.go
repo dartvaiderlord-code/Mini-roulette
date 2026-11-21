@@ -19,6 +19,7 @@ import (
 const protocol = 1
 
 type command struct {
+	URL      string `json:"url"`
 	Mode     string `json:"mode"`
 	Seq      int    `json:"seq"`
 	Ticket   string `json:"ticket"`
@@ -88,7 +89,7 @@ func (t *table) handle(c *client, q command) {
 					g.Radio.Starts = time.Now().UnixMilli()
 				}
 				t.peers[c] = true
-				if t.bots > 0 {
+				if t.bots > 0 && len(g.Players) == 1 {
 					names := []string{"Бруно", "Гром", "Бублик", "Феликс"}
 					for i := 0; i < t.bots; i++ {
 						g.join(names[i], true)
@@ -99,8 +100,12 @@ func (t *table) handle(c *client, q command) {
 		}
 	} else {
 		switch q.Type {
-		case "station", "advance":
-			err = g.changeRadio(c.id, q.Mode, q.Type == "advance", q.Seq)
+		case "station", "advance", "source":
+			if q.Type == "source" {
+				err = g.setYouTube(c.id, q.URL)
+			} else {
+				err = g.changeRadio(c.id, q.Mode, q.Type == "advance", q.Seq)
+			}
 			if err == "" {
 				t.notify()
 				return

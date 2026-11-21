@@ -15,18 +15,21 @@ namespace Carousel
         OnlineRadio online;
         Station station;
         bool radioPanel, started;
-        string ticket, cachedKey, cachedPath, uploadPath = "", mediaMessage = "";
+        string ticket, cachedKey, cachedPath, uploadPath = "", onlineUrl = "", mediaMessage = "";
         float songStart, nextWebState;
         Task<string> download, upload;
         CancellationTokenSource roomCancel, trackCancel;
         string MusicPath(string filename) => Path.Combine(Application.streamingAssetsPath,"Music",filename);
         static string RadioModeName(string mode) => mode=="offline" ? "Офлайн" : mode=="youtube" ? "YouTube" : "Избранное";
 
+        float SpeakerGain => stage.RadioGain * (speakerVolume / 100f);
+
         void InitRadio()
         {
             deck = new MusicDeck(transform);
             online = new OnlineRadio();
             radioNoise = Group(transform,"Радио",Vector3.zero).gameObject.AddComponent<AudioSource>();
+            radioNoise.volume = speakerVolume / 100f;
 #if CAROUSEL_PORTABLE
             hiss = AudioClip.FromFile("Static");
 #else
@@ -77,6 +80,10 @@ namespace Carousel
             bool changed=station==null || station.seq!=next.seq;
             bool wasOnline=station!=null && station.mode=="youtube" && !station.broken;
             bool keepDownload = download != null && !next.broken && next.track?.file == station?.track?.file;
+            if (next.youtube != null && (station == null || station.youtube?.video != next.youtube.video || station.youtube?.playlist != next.youtube.playlist))
+                onlineUrl = string.IsNullOrEmpty(next.youtube.video)
+                    ? "https://www.youtube.com/playlist?list="+next.youtube.playlist
+                    : "https://www.youtube.com/watch?v="+next.youtube.video;
             station=next;
             if(!changed)return;
             songStart=Time.realtimeSinceStartup + (next.starts-e.clock)/1000f - queuedSeconds;
@@ -131,7 +138,8 @@ namespace Carousel
         {
             long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             online.Publish(new WebStation{active=true,host=me==table.host,index=station.index,seq=station.seq,
-                starts=now+(long)((songStart-Time.realtimeSinceStartup)*1000),volume=(int)(volume*stage.RadioGain)});
+                playlist=station.youtube?.playlist,video=station.youtube?.video,
+                starts=now+(long)((songStart-Time.realtimeSinceStartup)*1000),volume=(int)(volume*SpeakerGain)});
         }
 
         void TickRadio()
@@ -159,7 +167,7 @@ namespace Carousel
             if(web && clock>=nextWebState){PublishWeb();nextWebState=clock+.24f;}
             while(online.Ended.TryDequeue(out int seq))
                 if(web && table.host==me && seq==station.seq)link.Send(new Command{type="advance",seq=seq});
-            deck.Pump(menu?.51f:stage.RadioGain);
+            deck.Pump(menu ? .51f : SpeakerGain);
             if(!started && deck.Ready && elapsed>=0){deck.Play(menu?elapsed%deck.Duration:elapsed,menu);started=true;}
             if(!menu && station!=null)stage.AnimateSpeaker(elapsed,station.track?.bpm??0,station.track?.beatOffset??0);
         }
@@ -182,17 +190,33 @@ namespace Carousel
             if(station.mode=="youtube" && !station.broken)
             {
                 if(Button(x+20,y+167,252,35,"Открыть проигрыватель"))OpenWeb();
-                if(Button(x+285,y+167,264,35,"Следующий трек",Sea,owner))link.Send(new Command{type="advance",seq=station.seq});
+                if(Button(x+285,y+167,264,35,string.IsNullOrEmpty(station.youtube?.video)?"Следующий трек":"Перезапустить эфир",Sea,owner))link.Send(new Command{type="advance",seq=station.seq});
             }
-            Label(x+20,y+214,535,25,owner?"Свой трек для «Избранного» · MP3 / OGG / WAV":"Режим и избранный трек выбирает ведущий",16);
-            if(owner)
+            if (station.mode=="youtube" && station.youtube!=null)
             {
-                uploadPath=Input(x+20,y+245,349,uploadPath,1024);
-                if(Button(x+377,y+245,172,40,"Обзор…",Muted,change && upload==null))
+                Label(x+20,y+215,531,26,owner?"Ссылка YouTube на плейлист или трансляцию":"Источник YouTube выбирает ведущий",16);
+                if (owner)
                 {
-                    var path=TrackPicker.Pick(); if(path!=null)uploadPath=path;
+                    onlineUrl=Input(x+20,y+249,352,onlineUrl,1536);
+                    if (Button(x+380,y+249,170,40,"Применить",Sea,change && !string.IsNullOrWhiteSpace(onlineUrl)))
+                    {
+                        mediaMessage="";
+                        link.Send(new Command{type="source",url=onlineUrl.Trim()});
+                    }
                 }
-                if(Button(x+20,y+297,228,35,"Загрузить в комнату",Sea,change && uploadPath.Length>0 && upload==null))BeginImport();
+            }
+            else
+            {
+                Label(x+20,y+214,535,25,owner?"Свой трек для «Избранного» · MP3 / OGG / WAV":"Режим и избранный трек выбирает ведущий",16);
+                if(owner)
+                {
+                    uploadPath=Input(x+20,y+245,349,uploadPath,1024);
+                    if(Button(x+377,y+245,172,40,"Обзор…",Muted,change && upload==null))
+                    {
+                        var path=TrackPicker.Pick(); if(path!=null)uploadPath=path;
+                    }
+                    if(Button(x+20,y+297,228,35,"Загрузить в комнату",Sea,change && uploadPath.Length>0 && upload==null))BeginImport();
+                }
             }
             string status=mediaMessage;
             if(string.IsNullOrEmpty(status))status=deck.Error??(station.mode=="youtube"?online.Status:"");
