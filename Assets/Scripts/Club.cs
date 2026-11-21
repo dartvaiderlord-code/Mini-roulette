@@ -33,6 +33,7 @@ namespace Carousel
             stage = gameObject.AddComponent<Stage>();
             stage.Setup();
             LoadControls();
+            InitRadio();
             stage.Mild = mild;
             Preview();
         }
@@ -80,6 +81,7 @@ namespace Carousel
 
         void Leave(string reason = "")
         {
+            ResetRadio(true);
             link?.Dispose();
             link = null;
             table = null;
@@ -97,6 +99,7 @@ namespace Carousel
         {
             Grab(false);
             link?.Dispose();
+            if (deck != null) { ResetRadio(false); deck.Dispose(); online.Dispose(); }
             if (stage) stage.ReleaseCast();
             ModelLibrary.Release();
         }
@@ -110,7 +113,7 @@ namespace Carousel
                 Envelope e;
                 try
                 {
-                    e = JsonUtility.FromJson<Envelope>(line);
+                    e = JsonUtility.FromJson<Envelope>(line.Text);
                 }
                 catch (ArgumentException)
                 {
@@ -157,7 +160,7 @@ namespace Carousel
                     lastShot = s.shot.seq;
                     var actor = s.Find(s.shot.actor);
                     var victim = s.Find(s.shot.target);
-                    lastMove = (actor?.name ?? "Игрок") + " → " + (victim?.name ?? "игрок") + (s.shot.hit ? "  •  попадание" : "  •  пусто");
+                    lastMove = (actor?.name ?? "Игрок") + " → " + (s.shot.target == Stage.SpeakerTarget ? "колонка" : victim?.name ?? "игрок") + (s.shot.hit ? "  •  попадание" : "  •  пусто");
                 }
 
                 if (s.phase == "lobby")
@@ -168,6 +171,7 @@ namespace Carousel
 
                 me = e.me;
                 table = s;
+                AcceptStation(e, line.Age);
                 pending = false;
                 notice = "";
                 if (s.Find(target) == null || !s.Find(target).alive)
@@ -300,7 +304,9 @@ namespace Carousel
             GUI.matrix = Matrix4x4.Scale(V(scale, scale, 1));
             width = Screen.width / scale;
             height = Screen.height / scale;
-            if (options)
+            if (options && radioPanel)
+                RadioUI();
+            else if (options)
                 OptionsUI();
             else if (table == null)
                 Menu();
@@ -395,6 +401,11 @@ namespace Carousel
             Fill(22, 20, 343, 68, Dark);
             Label(38, 24, 307, 25, "КАРУСЕЛЬ", 15, Gold, true);
             Label(38, 46, 307, 31, lobby ? "Комната" : end ? "Партия окончена" : "Раунд " + table.round, 23, Paper, true);
+            if (table.radio != null && Button(width-449,20,133,31,"Колонка",Sea))
+            {
+                Settings(true);
+                radioPanel=true;
+            }
             if (Button(width - 306, 20, 171, 31, "Настройки", Dark))
                 Settings(true);
             if (Button(width - 126, 20, 102, 31, "Выйти", Vermilion))

@@ -36,6 +36,7 @@ namespace Carousel
 
         public readonly int Index;
 
+        readonly List<AimSurface.Instance> aimSurfaces = new List<AimSurface.Instance>();
         readonly List<Mesh> clothingMarks = new List<Mesh>();
         readonly Transform shirt;
         readonly Transform ring, restingHand, neckJoin, neckEnd, neckPivot;
@@ -100,6 +101,24 @@ namespace Carousel
             model.Attach("hair" + Cuts[i], Head, Palette);
             if (i == 0 || i == 4) model.Attach("beard0", Head, Palette);
             if (i == 2) model.Attach("beard1", Head, Palette);
+            model.CollectSurfaces(Root, aimSurfaces);
+        }
+
+        public float AimDistance(Vector3 eye, Vector3 ray, float nearest)
+        {
+            // This world-space box encloses the seated pose, including both outstretched arms.
+            Vector3 origin = Root.position;
+            if (AimSurface.BoxDistance(eye, ray, origin + V(-1.1f, 0, -1.1f), origin + V(1.1f, 2.75f, 1.1f)) >= nearest)
+                return nearest;
+            foreach (var part in aimSurfaces)
+            {
+                var node = part.Node;
+                if (!node.gameObject.activeSelf) continue;
+                Vector3 start = node.InverseTransformPoint(eye);
+                Vector3 direction = node.InverseTransformPoint(eye + ray) - start;
+                nearest = part.Surface.Distance(start, direction, nearest);
+            }
+            return nearest;
         }
 
         public void HoldProp(bool holding) => restingHand.gameObject.SetActive(!holding);

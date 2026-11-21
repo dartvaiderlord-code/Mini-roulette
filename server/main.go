@@ -19,6 +19,11 @@ import (
 const protocol = 1
 
 type command struct {
+	Mode     string `json:"mode"`
+	Seq      int    `json:"seq"`
+	Ticket   string `json:"ticket"`
+	File     string `json:"file"`
+	Size     int    `json:"size"`
 	Type     string `json:"type"`
 	Protocol int    `json:"protocol"`
 	Name     string `json:"name"`
@@ -27,17 +32,21 @@ type command struct {
 	Revision int    `json:"revision"`
 }
 type reply struct {
+	Clock   int64  `json:"clock,omitempty"`
+	Ticket  string `json:"ticket,omitempty"`
 	Type    string `json:"type"`
 	Me      int    `json:"me"`
 	State   *State `json:"state,omitempty"`
 	Message string `json:"message,omitempty"`
 }
 type client struct {
-	conn net.Conn
-	out  chan []byte
-	id   int
+	ticket string
+	conn   net.Conn
+	out    chan []byte
+	id     int
 }
 type table struct {
+	uploading *client
 	sync.Mutex
 	game   *Room
 	peers  map[*client]bool
@@ -53,10 +62,13 @@ func (t *table) send(c *client, r reply) {
 		c.conn.Close()
 	}
 }
-func (t *table) broadcast() {
+func (t *table) notify() {
 	for c := range t.peers {
-		t.send(c, reply{Type: "state", Me: c.id, State: &t.game.State})
+		t.send(c, reply{Type: "state", Me: c.id, State: &t.game.State, Clock: time.Now().UnixMilli(), Ticket: c.ticket})
 	}
+}
+func (t *table) broadcast() {
+	t.notify()
 	t.turnAt = time.Now().Add(1500 * time.Millisecond)
 }
 func (t *table) handle(c *client, q command) {
@@ -72,6 +84,9 @@ func (t *table) handle(c *client, q command) {
 			p, err = g.join(q.Name, false)
 			if err == "" {
 				c.id = p.ID
+				if len(g.Players) == 1 {
+					g.Radio.Starts = time.Now().UnixMilli()
+				}
 				t.peers[c] = true
 				if t.bots > 0 {
 					names := []string{"Бруно", "Гром", "Бублик", "Феликс"}
@@ -84,6 +99,12 @@ func (t *table) handle(c *client, q command) {
 		}
 	} else {
 		switch q.Type {
+		case "station", "advance":
+			err = g.changeRadio(c.id, q.Mode, q.Type == "advance", q.Seq)
+			if err == "" {
+				t.notify()
+				return
+			}
 		case "start":
 			err = g.start(c.id)
 		case "spin":
@@ -103,7 +124,19 @@ func (t *table) handle(c *client, q command) {
 	t.broadcast()
 }
 func (t *table) serve(conn net.Conn) {
-	c := &client{conn: conn, out: make(chan []byte, 32)}
+	defer conn.Close()
+	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+	in := bufio.NewReaderSize(conn, 4096)
+	line, e := in.ReadSlice('\n')
+	var first command
+	if e != nil || json.Unmarshal(line, &first) != nil {
+		return
+	}
+	if first.Type == "upload" || first.Type == "fetch" {
+		t.media(conn, in, first)
+		return
+	}
+	c := &client{ticket: mediaTicket(), conn: conn, out: make(chan []byte, 32)}
 	defer func() {
 		conn.Close()
 		t.Lock()
@@ -129,9 +162,12 @@ func (t *table) serve(conn net.Conn) {
 			}
 		}
 	}()
-	s := bufio.NewScanner(conn)
+	t.handle(c, first)
+	if c.id != 0 {
+		conn.SetReadDeadline(time.Time{})
+	}
+	s := bufio.NewScanner(in)
 	s.Buffer(make([]byte, 1024), 4096)
-	conn.SetReadDeadline(time.Now().Add(10 * time.Second))
 	for s.Scan() {
 		var q command
 		if json.Unmarshal(s.Bytes(), &q) != nil {
@@ -160,6 +196,7 @@ func main() {
 	}
 	fmt.Println(l.Addr().String())
 	t := &table{game: NewRoom(mathrand.New(mathrand.NewSource(seed))), peers: make(map[*client]bool), bots: *bots}
+	go t.radioClock()
 	if *bots > 0 {
 		go func() {
 			tick := time.NewTicker(150 * time.Millisecond)

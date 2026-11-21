@@ -3,6 +3,7 @@ package main
 import (
 	"math/rand"
 	"strings"
+	"time"
 	"unicode"
 )
 
@@ -61,6 +62,7 @@ type Shot struct {
 	Effect string `json:"effect"`
 }
 type State struct {
+	Radio           *station  `json:"radio"`
 	IndependentSpin bool      `json:"independentSpin"`
 	SpinSeq         int       `json:"spinSeq"`
 	SpinActor       int       `json:"spinActor"`
@@ -78,10 +80,14 @@ type Room struct {
 	rng    *rand.Rand
 	device Device
 	serial int
+	custom *recording
+	mix    []int
 }
 
 func NewRoom(rng *rand.Rand) *Room {
-	return &Room{State: State{IndependentSpin: true, Phase: "lobby", Turn: -1, Winner: -1, Host: -1}, rng: rng, device: Device{"Карусель", &Ring{slots: make([]*Charge, 6)}, Charge{"burst"}}}
+	g := &Room{State: State{Radio: &station{Mode: "offline"}, IndependentSpin: true, Phase: "lobby", Turn: -1, Winner: -1, Host: -1}, rng: rng, device: Device{"Карусель", &Ring{slots: make([]*Charge, 6)}, Charge{"burst"}}}
+	g.playNext(time.Now().UnixMilli(), false)
+	return g
 }
 func (g *Room) byID(id int) *Player {
 	for _, p := range g.Players {
@@ -125,14 +131,23 @@ func (g *Room) start(id int) string {
 		return "Старт доступен ведущему при двух участниках"
 	}
 	g.Phase = "match"
-	g.Round = 1
-	g.Turn = g.Players[0].ID
+	g.beginRound()
 	g.SpinSeq, g.SpinActor = 0, 0
 	g.Shot = nil
 	g.Winner = -1
-	g.device.Magazine.Refill(g.rng, g.device.Load)
 	g.Revision++
 	return ""
+}
+func (g *Room) beginRound() {
+	var candidates []int
+	for _, p := range g.Players {
+		if p.Alive && p.Connected {
+			candidates = append(candidates, p.ID)
+		}
+	}
+	g.Turn = candidates[g.rng.Intn(len(candidates))]
+	g.Round++
+	g.device.Magazine.Refill(g.rng, g.device.Load)
 }
 func (g *Room) survivors() int {
 	n := 0
@@ -185,19 +200,27 @@ func (g *Room) move(id, target, revision int, spin bool) string {
 		return "Ход уже изменился"
 	}
 	p := g.byID(target)
-	if p == nil || !p.Alive {
+	box := target == speakerTarget && !g.Radio.Broken
+	if !box && (p == nil || !p.Alive) {
 		return "Выберите участника в игре"
 	}
 	charge, hit := g.device.Magazine.Activate(g.rng, spin)
 	g.Revision++
 	g.Shot = &Shot{g.Revision, id, target, spin, hit, int(g.rng.Int31n(1 << 30)), charge.Effect}
-	if hit {
+	if hit && box {
+		g.Radio.Broken = true
+		g.Radio.Seq++
+		g.Shot.Effect = "speaker"
+	} else if hit {
 		p.Alive = false
 	}
-	g.settle(id, hit || target != id)
+	g.settle(id, target != id)
 	if hit && g.Phase == "match" {
-		g.Round++
-		g.device.Magazine.Refill(g.rng, g.device.Load)
+		if box {
+			g.device.Magazine.Refill(g.rng, g.device.Load)
+		} else {
+			g.beginRound()
+		}
 	}
 	return ""
 }
@@ -227,6 +250,7 @@ func (g *Room) returnLobby(id int) string {
 	}
 	g.Players = seats
 	g.Phase = "lobby"
+	g.repairRadio()
 	g.Turn = -1
 	g.Winner = -1
 	g.Round = 0

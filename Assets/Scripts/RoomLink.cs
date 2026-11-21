@@ -34,6 +34,7 @@ namespace Carousel
         public string phase;
         public int revision, round, turn, winner, host, spinSeq, spinActor;
         public bool independentSpin;
+        public Station radio;
         public Seat[] players;
         public Impact shot;
         public Seat Find(int id)
@@ -45,7 +46,8 @@ namespace Carousel
     [Serializable]
     public class Envelope
     {
-        public string type, message;
+        public string type, message, ticket;
+        public long clock;
         public int me;
         public TableState state;
     }
@@ -53,7 +55,8 @@ namespace Carousel
     [Serializable]
     public class Command
     {
-        public string type, name;
+        public string type, name, mode;
+        public int seq;
         public int protocol = 1, target, revision;
         public bool spin;
     }
@@ -61,13 +64,22 @@ namespace Carousel
     // One link owns one connection and, for practice/LAN hosting, one child process.
     public sealed class RoomLink : IDisposable
     {
-        public readonly ConcurrentQueue<string> Lines = new ConcurrentQueue<string>();
+        internal readonly struct ReceivedLine
+        {
+            public readonly string Text;
+            readonly long received;
+            public ReceivedLine(string text) { Text = text; received = Stopwatch.GetTimestamp(); }
+            public float Age => (float)((Stopwatch.GetTimestamp()-received)/(double)Stopwatch.Frequency);
+        }
+        internal readonly ConcurrentQueue<ReceivedLine> Lines = new ConcurrentQueue<ReceivedLine>();
         public readonly ConcurrentQueue<string> Failures = new ConcurrentQueue<string>();
         readonly object gate = new object ();
         TcpClient socket;
         StreamWriter writer;
         Process child;
         volatile bool closed;
+        public string MediaHost { get; private set; }
+        public int MediaPort { get; private set; }
         public string LocalAddresses { get; private set; } = "IP этого ПК";
 
         void FindLocalAddresses()
@@ -149,6 +161,7 @@ namespace Carousel
                             AutoFlush = true,
                             NewLine = "\n"
                         };
+                        MediaHost = host; MediaPort = port;
                         writer.WriteLine(hello);
                     }
 
@@ -165,7 +178,7 @@ namespace Carousel
                                 {
                                     if (Lines.Count >= 128)
                                         throw new IOException("Слишком много сообщений сервера");
-                                    Lines.Enqueue(line.ToString());
+                                    Lines.Enqueue(new ReceivedLine(line.ToString()));
                                     line.Clear();
                                 }
                                 else

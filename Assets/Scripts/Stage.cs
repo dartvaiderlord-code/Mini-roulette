@@ -20,8 +20,8 @@ namespace Carousel
         Light flashLamp;
         float recoil;
         Burst burst;
-        AudioSource speaker, music, liquid;
-        AudioClip pop, click, whirr, fracture, spill, scatter, score;
+        AudioSource speaker, liquid;
+        AudioClip pop, click, whirr, fracture, spill, scatter;
         float spillAt = -1, scatterAt;
         int active, focus, propTarget, propActor;
         Impact queued;
@@ -42,14 +42,14 @@ namespace Carousel
             speaker = cam.gameObject.AddComponent<AudioSource>();
             speaker.spatialBlend = 0;
             liquid = Group(cam, "Жидкость", Vector3.zero).gameObject.AddComponent<AudioSource>();
-            music = Group(cam, "Музыкальная шкатулка", Vector3.zero).gameObject.AddComponent<AudioSource>();
+
             pop = Sound("Report");
             click = Sound("Click");
             whirr = Sound("Ratchet");
             fracture = Sound("Fracture");
             spill = Sound("Spill");
             scatter = Sound("Scatter");
-            score = Sound("MidnightWaltz");
+
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
             RenderSettings.ambientSkyColor = Ink(0xEBDBC2);
             RenderSettings.ambientEquatorColor = Ink(0xC6B599);
@@ -70,6 +70,7 @@ namespace Carousel
                 toys.Attach("balloons", stand);
                 balloonStands[i] = stand;
             }
+            BuildSpeaker();
             ToyTable();
             prop = MakeProp();
             flash = Ball(prop, V(0, .067f, .39f), V(.13f, .13f, .24f), Yellow);
@@ -202,7 +203,6 @@ namespace Carousel
         {
             ViewAs(0);
             gloveOwner = null;
-            plates.Clear();
             ReleaseCast();
             focus = 0;
             active = 0;
@@ -215,16 +215,6 @@ namespace Carousel
                 float a = (i + .5f) * (2f * Mathf.PI / seats.Length);
                 var f = new Fighter(transform, V(Mathf.Sin(a) * 2.05f, .03f, Mathf.Cos(a) * 2.05f), i);
                 cast.Add(seats[i].id, f);
-                if (!string.IsNullOrEmpty(seats[i].name))
-                {
-                    var badge = Group(f.Root, "Табличка", V(0, 2.64f, 0));
-                    plates.Add(seats[i].id, badge);
-                    badge.rotation = Quaternion.identity;
-                    Box(badge, Vector3.zero, V(1.5f, .24f, .05f), 0x293D3F);
-                    Box(badge, V(-.7f, 0, -.031f), V(.052f, .22f, .025f), Fighter.Colors[i]);
-                    Text(badge, seats[i].name, V(.02f, 0, -.032f), .024f, Cream);
-                }
-
                 if (!seats[i].alive)
                     f.Drop(false, null, burst);
             }
@@ -261,6 +251,8 @@ namespace Carousel
             var shot = queued;
             queued = null;
             speaker.PlayOneShot(shot.hit ? pop : click, shot.hit ? .8f : .6f);
+            if (shot.hit) { recoil = 1; Flash = 1; }
+            if (shot.hit && shot.target == SpeakerTarget) speaker.PlayOneShot(scatter, .56f);
             if (shot.hit && cast.TryGetValue(shot.target, out var target))
             {
                 var spray = new System.Random(shot.seed ^ 0x16a7);
@@ -284,8 +276,7 @@ namespace Carousel
         {
             if (!Eye)
                 return;
-            if (!music.isPlaying)
-                music.PlayOneShot(score, .32f);
+            PoseSpeaker();
             if (spillAt >= 0 && Time.time >= spillAt)
             {
                 liquid.PlayOneShot(spill, .62f);
@@ -335,14 +326,6 @@ namespace Carousel
                 Eye.transform.position += wobble * .69f;
             }
 
-            foreach (var badge in plates.Values)
-            {
-                Vector3 facing = badge.position - Eye.transform.position;
-                facing.y = 0;
-                if (facing.sqrMagnitude > .001f)
-                    badge.rotation = Quaternion.LookRotation(facing);
-            }
-
             if (spinUntil > Time.time)
                 rotor.Rotate(0, 0, dt * 1000);
             Vector3 pos = V(0, 1.27f, 0), dir = V(.7f, .04f, .25f);
@@ -355,6 +338,7 @@ namespace Carousel
 
             if (Time.time < step && cast.TryGetValue(propTarget, out var target))
                 dir = target.Head.position - pos;
+            if (Time.time < step && propTarget == SpeakerTarget) dir = cabinet.position + Vector3.up * 1.35f - pos;
             PositionProp(pos, dir, holder);
         }
     }

@@ -6,3 +6,5 @@ https://github.com/makehumancommunity/makehuman/tree/a8bc2d54ff0ac92e78ff71431b1
 https://creativecommons.org/publicdomain/zero/1.0/
 
 Clothing, hair styling, revolver, first-person glove and surface palettes were produced for Carousel. Both clients use the same triangulated OBJ files. Carousel.mtl contains their default Wavefront materials.
+
+Speaker.obj and Speaker.mtl were created for Carousel. The cabinet, drivers, horn and damage details are separate mesh parts.

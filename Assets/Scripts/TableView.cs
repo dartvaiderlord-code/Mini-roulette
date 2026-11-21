@@ -7,7 +7,6 @@ namespace Carousel
 {
     public sealed partial class Stage
     {
-        readonly Dictionary<int, Transform> plates = new Dictionary<int, Transform>();
         Transform glove, cuff, wrist;
         Fighter gloveOwner;
         int viewSeat;
@@ -54,42 +53,28 @@ namespace Carousel
             Eye.fieldOfView = FieldOfView;
         }
 
-        // Intersect the central view ray with each visible avatar's head and upper body.
-        // The first surface along the ray owns the click when seats overlap in projection.
         public int AimedSeat()
         {
             Vector3 ray = Eye.transform.forward, eye = Eye.transform.position;
             int target = 0;
             float nearest = float.PositiveInfinity;
+            if (ray.y < -.00001f)
+            {
+                float t = (TableHeight - eye.y) / ray.y;
+                Vector3 top = eye + ray * t;
+                if (t > 0 && top.x*top.x + top.z*top.z <= TableRadius*TableRadius) nearest = t;
+            }
             foreach (var entry in cast)
             {
-                var f = entry.Value;
-                if (entry.Key == viewSeat || f.Fallen)
-                    continue;
-                Test(f.Head.position + f.Head.forward * .035f, V(.218f * f.Head.localScale.x, .265f, .26f), f.Head.forward);
-                Test(f.Torso.position + Vector3.up * .67f, V(.56f, .51f, .285f), f.Root.forward);
-                void Test(Vector3 center, Vector3 radii, Vector3 forward)
+                if (entry.Key == viewSeat || entry.Value.Fallen) continue;
+                float hit = entry.Value.AimDistance(eye, ray, nearest);
+                if (hit < nearest)
                 {
-                    var delta = eye - center;
-                    float length = (float)Math.Sqrt(forward.x * forward.x + forward.z * forward.z);
-                    float x = forward.x / length, z = forward.z / length;
-                    Vector3 ToLocal(Vector3 p) =>
-                        V((p.x * z - p.z * x) / radii.x, p.y / radii.y, (p.x * x + p.z * z) / radii.z);
-                    Vector3 o = ToLocal(delta), d = ToLocal(ray);
-                    float dot = o.x * d.x + o.y * d.y + o.z * d.z;
-                    float discriminant = dot * dot - d.sqrMagnitude * (o.sqrMagnitude - 1);
-                    if (discriminant < 0)
-                        return;
-                    float distance = (-dot - (float)Math.Sqrt(discriminant)) / d.sqrMagnitude;
-                    if (distance > 0 && distance < nearest)
-                    {
-                        nearest = distance;
-                        target = entry.Key;
-                    }
+                    nearest = hit;
+                    target = entry.Key;
                 }
             }
-
-            return target;
+            return SpeakerDistance(eye, ray) < nearest ? SpeakerTarget : target;
         }
 
         public void Twirl()

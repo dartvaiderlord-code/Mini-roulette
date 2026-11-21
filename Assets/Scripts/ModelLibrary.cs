@@ -19,6 +19,7 @@ namespace Carousel
         {
             public Vector3 pivot;
             public Mesh mesh;
+            public AimSurface surface;
             public string[] finishes;
         }
 
@@ -123,6 +124,18 @@ namespace Carousel
             at.gameObject.AddComponent<MeshRenderer>().sharedMaterials =
                 Array.ConvertAll(part.finishes, finish => FinishMaterial(finish, palette));
             return at;
+        }
+
+        public void CollectSurfaces(Transform node, List<AimSurface.Instance> targets)
+        {
+            if (parts.TryGetValue(node.gameObject.name, out var part))
+            {
+                // OBJ import duplicates each triangle's three corners in face order.
+                if (part.surface == null) part.surface = new AimSurface(part.mesh.vertices);
+                targets.Add(new AimSurface.Instance(node, part.surface));
+            }
+            for (int i = 0; i < node.childCount; i++)
+                CollectSurfaces(node.GetChild(i), targets);
         }
 
         public void Repaint(string name, Transform target, Func<string, int, int> palette)

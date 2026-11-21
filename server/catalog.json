@@ -1,0 +1,81 @@
+{
+  "favorite": {
+    "file": "Mix06.ogg",
+    "title": "Запрещённые барабанщики — Убили негра",
+    "duration": 218422,
+    "bpm": 147.66,
+    "beatOffset": 0.372
+  },
+  "offline": [
+    {
+      "file": "Mix01.ogg",
+      "title": "Krusty Krab (Remix)",
+      "duration": 134492,
+      "bpm": 99.38,
+      "beatOffset": 0.557
+    },
+    {
+      "file": "Mix02.ogg",
+      "title": "OMFG — Hello",
+      "duration": 226308,
+      "bpm": 105.47,
+      "beatOffset": 0.081
+    },
+    {
+      "file": "Mix03.ogg",
+      "title": "Три полоски",
+      "duration": 104629,
+      "bpm": 166.71,
+      "beatOffset": 0.302
+    },
+    {
+      "file": "Mix04.ogg",
+      "title": "Мем музыка",
+      "duration": 99846,
+      "bpm": 126.05,
+      "beatOffset": 0.221
+    },
+    {
+      "file": "Mix05.ogg",
+      "title": "Смешарики — От винта!",
+      "duration": 201587,
+      "bpm": 129.2,
+      "beatOffset": 0.128
+    },
+    {
+      "file": "Mix06.ogg",
+      "title": "Запрещённые барабанщики — Убили негра",
+      "duration": 218422,
+      "bpm": 147.66,
+      "beatOffset": 0.372
+    },
+    {
+      "file": "Mix07.ogg",
+      "title": "Astronomia — Coffin Dance",
+      "duration": 154970,
+      "bpm": 126.05,
+      "beatOffset": 0.372
+    },
+    {
+      "file": "Mix08.ogg",
+      "title": "Toyota Yaris — Why’s This Dealer?",
+      "duration": 129749,
+      "bpm": 136.0,
+      "beatOffset": 0.139
+    },
+    {
+      "file": "Mix09.ogg",
+      "title": "Bad Piggies — Main Theme",
+      "duration": 124245,
+      "bpm": 156.61,
+      "beatOffset": 0.36
+    },
+    {
+      "file": "Mix10.ogg",
+      "title": "Польская корова",
+      "duration": 18104,
+      "bpm": 120.19,
+      "beatOffset": 0.012
+    }
+  ]
+}
