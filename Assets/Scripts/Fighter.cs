@@ -32,6 +32,8 @@ namespace Carousel
             0x563C2E
         };
         public readonly Transform Root, Torso, Head, Hand;
+        public int LeanDirection { get; set; }
+        public float Roll { get; private set; }
         public bool Fallen { get; private set; }
 
         public readonly int Index;
@@ -108,7 +110,7 @@ namespace Carousel
         {
             // This world-space box encloses the seated pose, including both outstretched arms.
             Vector3 origin = Root.position;
-            if (AimSurface.BoxDistance(eye, ray, origin + V(-1.1f, 0, -1.1f), origin + V(1.1f, 2.75f, 1.1f)) >= nearest)
+            if (AimSurface.BoxDistance(eye, ray, origin + V(-1.7f, 0, -1.7f), origin + V(1.7f, 2.75f, 1.7f)) >= nearest)
                 return nearest;
             foreach (var part in aimSurfaces)
             {
@@ -177,8 +179,9 @@ namespace Carousel
                 tableStain.localScale=V(seep,1,seep);
             }
 
-            var rotation = Fallen ? lean : Quaternion.Euler(Mathf.Sin(time * 1.5f + Index) * 1.6f, 0, 0);
-            Torso.localRotation = Quaternion.Slerp(Torso.localRotation, rotation, Time.deltaTime * 6);
+            Roll = Mathf.Lerp(Roll, -45 * LeanDirection, 1 - Mathf.Exp(-Time.deltaTime * 14));
+            var rotation = Fallen ? lean : Quaternion.Euler(Mathf.Sin(time * 1.5f + Index) * 1.6f, 0, Roll);
+            Torso.localRotation = Fallen ? Quaternion.Slerp(Torso.localRotation, rotation, Time.deltaTime * 6) : rotation;
             if (!Fallen)
             {
                 var forward = Root.forward;

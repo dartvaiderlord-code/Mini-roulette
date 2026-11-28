@@ -1,6 +1,7 @@
 services:
   room:
     build: .
+    command: ["-mode", "${CAROUSEL_MODE:-classic}"]
     platform: linux/amd64
     ports:
       - "7777:7777/tcp"

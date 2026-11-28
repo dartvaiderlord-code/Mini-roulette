@@ -19,17 +19,19 @@ import (
 const protocol = 1
 
 type command struct {
-	Count    int    `json:"count"`
-	Mode     string `json:"mode"`
-	Ticket   string `json:"ticket"`
-	File     string `json:"file"`
-	Size     int    `json:"size"`
-	Type     string `json:"type"`
-	Protocol int    `json:"protocol"`
-	Name     string `json:"name"`
-	Target   int    `json:"target"`
-	Spin     bool   `json:"spin"`
-	Revision int    `json:"revision"`
+	Direction *[3]float32 `json:"direction"`
+	Lean      int         `json:"lean"`
+	Count     int         `json:"count"`
+	Mode      string      `json:"mode"`
+	Ticket    string      `json:"ticket"`
+	File      string      `json:"file"`
+	Size      int         `json:"size"`
+	Type      string      `json:"type"`
+	Protocol  int         `json:"protocol"`
+	Name      string      `json:"name"`
+	Target    int         `json:"target"`
+	Spin      bool        `json:"spin"`
+	Revision  int         `json:"revision"`
 }
 type reply struct {
 	Clock   int64  `json:"clock,omitempty"`
@@ -48,10 +50,11 @@ type client struct {
 type table struct {
 	uploading *client
 	sync.Mutex
-	game   *Room
-	peers  map[*client]bool
-	bots   int
-	turnAt time.Time
+	defaultMode string
+	game        *Room
+	peers       map[*client]bool
+	bots        int
+	turnAt      time.Time
 }
 
 func (t *table) send(c *client, r reply) {
@@ -110,7 +113,20 @@ func (t *table) handle(c *client, q command) {
 		case "spin":
 			err = g.spin(c.id, q.Revision)
 		case "move":
-			err = g.move(c.id, q.Target, q.Revision, q.Spin)
+			err = g.aimedMove(c.id, q.Target, q.Revision, q.Lean, q.Spin)
+			if err == "" && g.Shot.Target == missTarget && q.Direction != nil {
+				d := *q.Direction
+				length2 := d[0]*d[0] + d[1]*d[1] + d[2]*d[2]
+				if length2 > .98 && length2 < 1.02 {
+					g.Shot.Direction = &d
+				}
+			}
+		case "lean":
+			err = g.setLean(c.id, q.Lean)
+			if err == "" {
+				t.notify()
+				return
+			}
 		case "lobby":
 			err = g.returnLobby(c.id)
 		default:
@@ -149,6 +165,7 @@ func (t *table) serve(conn net.Conn) {
 		t.game.leave(c.id)
 		if len(t.peers) == 0 {
 			t.game = NewRoom(t.game.rng)
+			t.game.Mode = t.defaultMode
 		} else {
 			t.broadcast()
 		}
@@ -182,7 +199,11 @@ func (t *table) serve(conn net.Conn) {
 func main() {
 	addr := flag.String("listen", ":7777", "TCP address")
 	bots := flag.Int("bots", 0, "local practice opponents (0–4)")
+	mode := flag.String("mode", classicMode, "room mode: classic or madness")
 	flag.Parse()
+	if _, ok := modes[*mode]; !ok {
+		log.Fatal("unknown mode")
+	}
 	if *bots < 0 || *bots > 4 {
 		log.Fatal("bots must be 0–4")
 	}
@@ -195,14 +216,32 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println(l.Addr().String())
-	t := &table{game: NewRoom(mathrand.New(mathrand.NewSource(seed))), peers: make(map[*client]bool), bots: *bots}
+	t := &table{defaultMode: *mode, game: NewRoom(mathrand.New(mathrand.NewSource(seed))), peers: make(map[*client]bool), bots: *bots}
+	t.game.Mode = *mode
 	go t.radioClock()
 	if *bots > 0 {
 		go func() {
 			tick := time.NewTicker(150 * time.Millisecond)
-			for range tick.C {
+			nextPose := time.Now()
+			for now := range tick.C {
 				t.Lock()
-				if time.Now().After(t.turnAt) {
+				if modes[t.game.Mode].allowLean && t.game.Phase == "match" && now.After(nextPose) {
+					changed := false
+					for _, p := range t.game.Players {
+						if p.Bot && p.Alive {
+							d := t.game.rng.Intn(3) - 1
+							if d != p.Lean {
+								t.game.setLean(p.ID, d)
+								changed = true
+							}
+						}
+					}
+					if changed {
+						t.notify()
+					}
+					nextPose = now.Add(1100 * time.Millisecond)
+				}
+				if now.After(t.turnAt) {
 					before := t.game.Revision
 					t.game.botTurn()
 					if before != t.game.Revision {

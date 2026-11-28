@@ -73,6 +73,7 @@ namespace UnityEngine
         }
 
         public Quaternion rotation { get => parent == null ? localRotation : N.Quaternion.Multiply(parent.rotation.q, localRotation.q); set => localRotation = parent == null ? value : N.Quaternion.Inverse(parent.rotation.q) * value.q; }
+        public Vector3 up => N.Vector3.Transform(N.Vector3.UnitY, rotation.q);
         public Vector3 forward => N.Vector3.Transform(N.Vector3.UnitZ, rotation.q);
 
         public void SetParent(Transform p, bool keep)
@@ -216,7 +217,7 @@ namespace UnityEngine
     public class Material : Object
     {
         public Color color;
-        public float sheen;
+        public float sheen, emission;
         public string surface;
         public Material()
         {
@@ -307,6 +308,7 @@ namespace UnityEngine
 
     public class Camera : Component
     {
+        public int cullingMask = -1;
         public float depth, fieldOfView, nearClipPlane, farClipPlane;
         public CameraClearFlags clearFlags;
         public Color backgroundColor;

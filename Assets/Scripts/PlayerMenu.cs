@@ -135,6 +135,14 @@ namespace Carousel
             }
 
             bool play = LiveView && !options && PlayControls.Focused;
+            int lean = play && captured && table.mode == "madness"
+                ? (PlayControls.Key('E', true) ? 1 : 0) - (PlayControls.Key('Q', true) ? 1 : 0) : 0;
+            if (lean != sentLean)
+            {
+                sentLean = lean;
+                if (LiveView && table.mode == "madness")
+                    link.Send(new Command { type = "lean", lean = lean });
+            }
             if (!play)
             {
                 Grab(false);
@@ -166,7 +174,7 @@ namespace Carousel
                     stage.Twirl();
                 }
             }
-            else if (PlayControls.Key(keys[0]) && target != 0)
+            else if (PlayControls.Key(keys[0]))
                 Action("move");
         }
 
@@ -246,13 +254,13 @@ namespace Carousel
             Label(36, 25, 266, 22, "КАРУСЕЛЬ  /  РАУНД " + table.round, 15, Gold, true);
             Label(36, 48, 270, 27, own ? "Ваш ход" : "Ход соперника", 20, Paper, true);
             float cx = width / 2, cy = height / 2;
-            int color = target != 0 && own ? Gold : Paper;
+            int color = !stage.Blackout && target != 0 && own ? Gold : Paper;
             Fill(cx - 9, cy - 1, 5, 2, color);
             Fill(cx + 4, cy - 1, 5, 2, color);
             Fill(cx - 1, cy - 9, 2, 5, color);
             Fill(cx - 1, cy + 4, 2, 5, color);
-            if (target != 0)
-                Label(cx - 150, cy + 11, 300, 27, selfAim ? "Ты" : target == Stage.SpeakerTarget ? "Колонка" : table.Find(target)?.name, 17, Paper, true, TextAnchor.MiddleCenter);
+            if (!stage.Blackout && target != 0)
+                Label(cx - 150, cy + 11, 300, 27, selfAim ? "Ты" : target == Stage.LampTarget ? "Люстра" : target == Stage.SpeakerTarget ? "Колонка" : table.Find(target)?.name, 17, Paper, true, TextAnchor.MiddleCenter);
             if (!string.IsNullOrEmpty(notice))
                 Label(36, 93, width - 72, 28, notice, 15, Paper);
         }

@@ -22,7 +22,7 @@ internal sealed unsafe class SceneRenderer : IDisposable
     readonly Shader litShader, depthShader;
     readonly Camera3D lightCamera;
     readonly U.Light flash;
-    readonly int flashUniform, eyeUniform;
+    readonly int flashUniform, eyeUniform, emissionUniform;
     readonly Vector3 lightDir;
     static readonly Matrix4x4 reflectZ = Matrix4x4.CreateScale(1, 1, -1);
     static Vector3 World(U.Vector3 v) => new(v.x, v.y, -v.z);
@@ -58,6 +58,7 @@ internal sealed unsafe class SceneRenderer : IDisposable
         in vec3 pos;
         in vec3 norm;
         uniform vec4 colDiffuse, flash;
+        uniform float emission;
         uniform vec3 eyePosition;
         uniform vec3 origin,forwardDir,basisX,basisY;
         uniform sampler2D shadeMap, texture0;
@@ -94,7 +95,7 @@ internal sealed unsafe class SceneRenderer : IDisposable
             float spec=pow(max(dot(n,normalize(view-forwardDir)),0.),30.)*visibility;
             float sky=pow(clamp(reflect(-view,n).y*.5+.5,0.,1.),4.);
             vec3 metalLight=colDiffuse.a*(.29*spec+.18*sky)*vec3(.88,.94,1.);
-            result=vec4(texture(texture0,surfaceUV).rgb*colDiffuse.rgb*(fill+sunlight+glint*vec3(1,.7,.3))+metalLight,1);
+            result=vec4(texture(texture0,surfaceUV).rgb*colDiffuse.rgb*(fill+sunlight+emission+glint*vec3(1,.7,.3))+metalLight,1);
         }
         """;
     public SceneRenderer()
@@ -134,6 +135,7 @@ internal sealed unsafe class SceneRenderer : IDisposable
         litShader.Locs[(int)ShaderLocationIndex.MapMetalness] = GetShaderLocation(litShader, "shadeMap");
         var sun = U.GameObject.all.Select(o => o.GetComponent<U.Light>()).First(l => l != null && l.type == U.LightType.Directional);
         flash = U.GameObject.all.Select(o => o.GetComponent<U.Light>()).First(l => l != null && l.type == U.LightType.Point);
+        emissionUniform = GetShaderLocation(litShader, "emission");
         flashUniform = GetShaderLocation(litShader, "flash");
         eyeUniform = GetShaderLocation(litShader, "eyePosition");
         lightDir = Vector3.Normalize(World(sun.transform.forward));
@@ -217,6 +219,11 @@ internal sealed unsafe class SceneRenderer : IDisposable
 
     public void Render(U.Camera eye)
     {
+        if (eye.cullingMask == 0)
+        {
+            ClearBackground(Color.Black);
+            return;
+        }
         Rlgl.SetClipPlanes(eye.nearClipPlane, eye.farClipPlane);
         draws.Clear();
         text.Clear();
@@ -255,11 +262,17 @@ internal sealed unsafe class SceneRenderer : IDisposable
             if (d.castsShadow) DrawMesh(d.mesh, shadow, d.transform);
         EndMode3D();
         EndTextureMode();
-        var camera = new Camera3D(World(eye.transform.position), World(eye.transform.position + eye.transform.forward), Vector3.UnitY, eye.fieldOfView, CameraProjection.Perspective);
+        var camera = new Camera3D(World(eye.transform.position), World(eye.transform.position + eye.transform.forward), World(eye.transform.up), eye.fieldOfView, CameraProjection.Perspective);
         ClearBackground(U.GUI.Bytes(eye.backgroundColor));
         BeginMode3D(camera);
+        float emission = -1;
         foreach (var d in draws)
         {
+            if (emission != d.surface.emission)
+            {
+                emission = d.surface.emission;
+                SetShaderValue(litShader, emissionUniform, emission, ShaderUniformDataType.Float);
+            }
             lit.Maps[0].Color = SurfaceColor(d.surface);
             lit.Maps[0].Texture = d.surface.surface != null && textures.TryGetValue(d.surface.surface, out var texture) ? texture : white;
             DrawMesh(d.mesh, lit, d.transform);

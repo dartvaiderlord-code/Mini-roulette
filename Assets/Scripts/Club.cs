@@ -11,6 +11,9 @@ namespace Carousel
         RoomLink link;
         TableState table;
         int me, target, watch, lastShot, bots = 1;
+        string gameMode = "classic";
+        bool chooseMode;
+        int sentLean;
         bool net, host, spin, pending, mild;
         string nickname, address, portText = "7777", notice = "", lastMove = "";
         float waitingSince;
@@ -40,6 +43,7 @@ namespace Carousel
 
         void Preview()
         {
+            stage.SetBlackout(false);
             stage.Reseat(new[] { new Seat { id = -4, alive = true }, new Seat { id = -3, alive = true }, new Seat { id = -2, alive = true } });
         }
 
@@ -76,7 +80,7 @@ namespace Carousel
             PlayerPrefs.Save();
             waitingSince = Time.realtimeSinceStartup;
             link = new RoomLink();
-            link.Open(address.Trim(), port, exe, net ? 0 : bots, JsonUtility.ToJson(new Command { type = "hello", name = nickname }));
+            link.Open(address.Trim(), port, exe, net ? 0 : bots, gameMode, JsonUtility.ToJson(new Command { type = "hello", name = nickname }));
         }
 
         void Leave(string reason = "")
@@ -89,6 +93,8 @@ namespace Carousel
             options = false;
             binding = -1;
             Grab(false);
+            chooseMode = false;
+            sentLean = 0;
             pending = spin = false;
             lastMove = "";
             notice = reason;
@@ -161,7 +167,9 @@ namespace Carousel
                     lastShot = s.shot.seq;
                     var actor = s.Find(s.shot.actor);
                     var victim = s.Find(s.shot.target);
-                    lastMove = (actor?.name ?? "Игрок") + " → " + (s.shot.target == Stage.SpeakerTarget ? "колонка" : victim?.name ?? "игрок") + (s.shot.hit ? "  •  попадание" : "  •  пусто");
+                    string destination = s.shot.target == Stage.LampTarget ? "люстра" : s.shot.target == Stage.SpeakerTarget ? "колонка" : victim?.name ?? "мимо";
+                    string result = !s.shot.hit ? "  •  пусто" : s.shot.target == 0 ? "" : "  •  попадание";
+                    lastMove = (actor?.name ?? "Игрок") + " → " + destination + result;
                 }
 
                 if (s.phase == "lobby")
@@ -170,12 +178,12 @@ namespace Carousel
                     lastShot = 0;
                 }
 
+                if (table == null || table.revision != s.revision) pending = false;
                 me = e.me;
                 table = s;
                 AcceptStation(e, line.Age);
-                pending = false;
                 notice = "";
-                if (s.Find(target) == null || !s.Find(target).alive)
+                if (target > 0 && (s.Find(target) == null || !s.Find(target).alive))
                     target = 0;
                 if (watch != 0 && (s.Find(watch) == null || !s.Find(watch).alive))
                     watch = 0;
@@ -206,7 +214,13 @@ namespace Carousel
         {
             pending = true;
             notice = "";
-            link.Send(new Command { type = type, target = target, spin = spin, revision = table.revision });
+            var forward = stage.Eye.transform.forward;
+            link.Send(new Command
+            {
+                type = type, target = target, spin = spin, revision = table.revision,
+                lean = table.Find(target)?.lean ?? 0,
+                direction = type == "move" ? new[] { forward.x, forward.y, forward.z } : null
+            });
         }
 
         const int Paper = 0xF8EACB, Dark = 0x243B3D, Muted = 0x566969, Sea = 0x2C6B69, Vermilion = 0xA93727, Gold = 0xEDB953;
@@ -315,13 +329,13 @@ namespace Carousel
                 ViewHUD();
             else
                 MatchUI();
-            if (stage.Pulse > 0 && !mild)
+            if (!stage.Blackout && stage.Pulse > 0 && !mild)
             {
                 float a = stage.Pulse * (.24f + .09f * Mathf.Sin(stage.Pulse * 16));
                 RectFill(0, 0, width, height, new Color(.76f, .08f, .12f, a));
             }
 
-            if (stage.Flash > 0 && !mild)
+            if (!stage.Blackout && stage.Flash > 0 && !mild)
                 RectFill(0, 0, width, height, new Color(1f, .91f, .71f, stage.Flash * .56f));
 
             GUI.matrix = matrix;
@@ -344,6 +358,16 @@ namespace Carousel
                 return;
             }
 
+            if (chooseMode)
+            {
+                Label(x, y, 320, 36, "Режим партии", 25, Dark, true);
+                if (Button(x, y + 55, 320, 46, "Классика")) StartMode("classic");
+                Label(x, y + 105, 320, 32, "Обычные правила за столом.", 17);
+                if (Button(x, y + 164, 320, 46, "Безумие", Vermilion)) StartMode("madness");
+                Label(x, y + 215, 320, 32, "Удерживайте Q / E для наклона.", 17);
+                if (Button(x, y + 346, 130, 31, "Назад", Muted)) chooseMode = false;
+                return;
+            }
             if (Button(x, y, 154, 36, "Соло", net ? Muted : Sea))
             {
                 net = false;
@@ -387,12 +411,22 @@ namespace Carousel
             }
 
             if (Button(x, y + 256, 320, 49, net ? (host ? "Открыть комнату" : "Занять место") : "Начать партию", Vermilion))
-                Connect();
+            {
+                if (net && !host) Connect();
+                else chooseMode = true;
+            }
             Label(x, y + 310, 320, 45, notice, 14, Vermilion);
             if (Button(x, y + 346, 187, 31, "Настройки", Dark))
                 Settings(true);
             if (Button(x + 222, y + 346, 98, 31, "Выход", Muted))
                 Application.Quit();
+        }
+
+        void StartMode(string mode)
+        {
+            gameMode = mode;
+            chooseMode = false;
+            Connect();
         }
 
         void MatchUI()
@@ -401,7 +435,7 @@ namespace Carousel
             bool lobby = table.phase == "lobby", end = table.phase == "end";
             Fill(22, 20, 343, 68, Dark);
             Label(38, 24, 307, 25, "КАРУСЕЛЬ", 15, Gold, true);
-            Label(38, 46, 307, 31, lobby ? "Комната" : end ? "Партия окончена" : "Раунд " + table.round, 23, Paper, true);
+            Label(38, 46, 307, 31, lobby ? (table.mode == "madness" ? "Комната · Безумие" : "Комната · Классика") : end ? "Партия окончена" : "Раунд " + table.round, 23, Paper, true);
             if (table.radio != null && Button(width-449,20,133,31,"Колонка",Sea))
             {
                 Settings(true);

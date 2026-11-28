@@ -15,7 +15,7 @@ namespace Carousel
     [Serializable]
     public class Seat
     {
-        public int id;
+        public int id, lean;
         public string name;
         public bool bot, alive, connected;
     }
@@ -23,6 +23,7 @@ namespace Carousel
     [Serializable]
     public class Impact
     {
+        public float[] direction;
         public int seq, actor, target, seed;
         public bool spin, hit;
         public string effect;
@@ -31,7 +32,8 @@ namespace Carousel
     [Serializable]
     public class TableState
     {
-        public string phase;
+        public string phase, mode;
+        public bool lightsOut;
         public int revision, round, turn, winner, host, spinSeq, spinActor;
         public bool independentSpin;
         public Station radio;
@@ -56,7 +58,8 @@ namespace Carousel
     public class Command
     {
         public string type, name, mode;
-        public int protocol = 1, target, revision;
+        public float[] direction;
+        public int protocol = 1, target, revision, lean;
         public bool spin;
     }
 
@@ -97,7 +100,7 @@ namespace Carousel
             }
         }
 
-        public void Open(string host, int port, string executable, int bots, string hello)
+        public void Open(string host, int port, string executable, int bots, string gameMode, string hello)
         {
             Task.Run(async () =>
             {
@@ -110,7 +113,7 @@ namespace Carousel
                         var info = new ProcessStartInfo
                         {
                             FileName = executable,
-                            Arguments = bots > 0 ? "-listen 127.0.0.1:0 -bots " + bots : "-listen :" + port,
+                            Arguments = (bots > 0 ? "-listen 127.0.0.1:0 -bots " + bots : "-listen :" + port) + " -mode " + gameMode,
                             UseShellExecute = false,
                             CreateNoWindow = true,
                             RedirectStandardInput = true,

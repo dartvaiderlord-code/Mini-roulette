@@ -51,7 +51,7 @@ namespace Carousel
             yaw = (yaw + horizontal) % 360;
             pitch = Math.Max(-76, Math.Min(76, pitch + vertical));
             Eye.transform.position = player.Head.position + Vector3.up * .045f;
-            Eye.transform.rotation = Quaternion.Euler(pitch, yaw, 0);
+            Eye.transform.rotation = Quaternion.Euler(pitch, yaw, player.Roll);
             Eye.fieldOfView = FieldOfView;
         }
 
@@ -76,7 +76,16 @@ namespace Carousel
                     target = entry.Key;
                 }
             }
-            return SpeakerDistance(eye, ray) < nearest ? SpeakerTarget : target;
+            float speakerHit = SpeakerDistance(eye, ray);
+            if (speakerHit < nearest) { nearest = speakerHit; target = SpeakerTarget; }
+            if (!Blackout)
+                foreach (var part in lampParts)
+                {
+                    Vector3 start = part.Node.InverseTransformPoint(eye);
+                    Vector3 direction = part.Node.InverseTransformPoint(eye + ray) - start;
+                    if (part.Surface.Distance(start, direction, nearest) < nearest) return LampTarget;
+                }
+            return target;
         }
 
         public void Twirl()
@@ -120,12 +129,12 @@ namespace Carousel
                 float dip = Mathf.Sin(blend * Mathf.PI);
                 var restPose = V(.26f * framing, -.145f * framing + .035f * tilt, .71f - .045f * recoil);
                 // The sleeve extends through the bottom of the frame throughout the turn.
-                var selfPose = V(.055f, -.43f, .82f);
+                var selfPose = V(.083f, -.41f, .85f);
                 float scale = Mathf.Lerp(1, framing, blend);
                 viewRig.localScale = V(scale, scale, 1);
                 prop.localPosition = Vector3.Lerp(restPose, selfPose, blend) - Vector3.up * (.26f * framing * dip);
-                prop.localRotation = Quaternion.Euler(Mathf.Lerp(-4 - 9 * tilt, -33, blend) - 13 * recoil,
-                    -26 - 149 * blend, Mathf.Lerp(-8 - 22 * tilt, -11, blend));
+                prop.localRotation = Quaternion.Euler(Mathf.Lerp(-4 - 9 * tilt, -24, blend) - 13 * recoil,
+                    -26 - 135 * blend, Mathf.Lerp(-8 - 22 * tilt, -11, blend));
                 return;
             }
 

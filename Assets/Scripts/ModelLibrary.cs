@@ -12,7 +12,7 @@ namespace Carousel
     internal sealed class ModelLibrary
     {
         static readonly Dictionary<string, ModelLibrary> models = new Dictionary<string, ModelLibrary>();
-        static readonly Dictionary<string, Material> metals = new Dictionary<string, Material>();
+        static readonly Dictionary<string, Material> finishesCache = new Dictionary<string, Material>();
         readonly bool textured;
         readonly Dictionary<string, Part> parts = new Dictionary<string, Part>();
 
@@ -125,23 +125,29 @@ namespace Carousel
             string surface = null;
             if (textured)
             {
-                if (isMetal) surface = "RevolverSteel";
+                if (isMetal || kind == "shadow" || kind == "black") surface = "RevolverSteel";
                 else if (kind == "walnut" || kind == "woodgrain" || kind == "woodlight") surface = "RevolverWood";
             }
-            if (!isMetal && surface == null) return Paint(color);
+            if (!isMetal && surface == null && kind != "bulb") return Paint(color);
             string key = surface == null ? finish : surface + finish;
-            if (!metals.TryGetValue(key, out var metal))
+            if (!finishesCache.TryGetValue(key, out var metal))
             {
                 metal = new Material(Paint(color)) { color = Ink(color) };
 #if CAROUSEL_PORTABLE
-                metal.sheen = isMetal ? .78f : .05f;
+                metal.sheen = isMetal ? .40f : .02f;
                 metal.surface = surface;
+                metal.emission = kind == "bulb" ? .52f : 0;
 #else
-                metal.SetFloat("_Metallic", isMetal ? .63f : 0);
-                metal.SetFloat("_Glossiness", isMetal ? .58f : .25f);
+                metal.SetFloat("_Metallic", isMetal ? .28f : 0);
+                metal.SetFloat("_Glossiness", isMetal ? .34f : .18f);
+                if (kind == "bulb")
+                {
+                    metal.EnableKeyword("_EMISSION");
+                    metal.SetColor("_EmissionColor", Ink(0x897F61));
+                }
                 if (surface != null) metal.mainTexture = Resources.Load<Texture2D>("Surfaces/" + surface);
 #endif
-                metals.Add(key, metal);
+                finishesCache.Add(key, metal);
             }
             return metal;
         }
@@ -180,8 +186,8 @@ namespace Carousel
                 foreach (var part in model.parts.Values)
                     UnityEngine.Object.Destroy(part.mesh);
             models.Clear();
-            foreach (var metal in metals.Values) UnityEngine.Object.Destroy(metal);
-            metals.Clear();
+            foreach (var metal in finishesCache.Values) UnityEngine.Object.Destroy(metal);
+            finishesCache.Clear();
         }
 
         public void AttachHead(Transform head, Func<string, int, int> palette)

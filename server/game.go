@@ -46,6 +46,7 @@ type Device struct {
 }
 
 type Player struct {
+	Lean      int    `json:"lean"`
 	ID        int    `json:"id"`
 	Name      string `json:"name"`
 	Bot       bool   `json:"bot"`
@@ -53,15 +54,18 @@ type Player struct {
 	Connected bool   `json:"connected"`
 }
 type Shot struct {
-	Seq    int    `json:"seq"`
-	Actor  int    `json:"actor"`
-	Target int    `json:"target"`
-	Spin   bool   `json:"spin"`
-	Hit    bool   `json:"hit"`
-	Seed   int    `json:"seed"`
-	Effect string `json:"effect"`
+	Direction *[3]float32 `json:"direction,omitempty"`
+	Seq       int         `json:"seq"`
+	Actor     int         `json:"actor"`
+	Target    int         `json:"target"`
+	Spin      bool        `json:"spin"`
+	Hit       bool        `json:"hit"`
+	Seed      int         `json:"seed"`
+	Effect    string      `json:"effect"`
 }
 type State struct {
+	Mode            string    `json:"mode"`
+	LightsOut       bool      `json:"lightsOut"`
 	Radio           *station  `json:"radio"`
 	IndependentSpin bool      `json:"independentSpin"`
 	SpinSeq         int       `json:"spinSeq"`
@@ -87,7 +91,7 @@ type Room struct {
 }
 
 func NewRoom(rng *rand.Rand) *Room {
-	g := &Room{State: State{Radio: &station{Mode: defaultStation}, IndependentSpin: true, Phase: "lobby", Turn: -1, Winner: -1, Host: -1}, rng: rng, device: Device{"Карусель", &Ring{slots: make([]*Charge, 6)}, Charge{"burst"}}}
+	g := &Room{State: State{Mode: classicMode, Radio: &station{Mode: defaultStation}, IndependentSpin: true, Phase: "lobby", Turn: -1, Winner: -1, Host: -1}, rng: rng, device: Device{"Карусель", &Ring{slots: make([]*Charge, 6)}, Charge{"burst"}}}
 	g.playNext(time.Now().UnixMilli(), false)
 	return g
 }
@@ -120,7 +124,7 @@ func (g *Room) join(name string, bot bool) (*Player, string) {
 		name = "Гость"
 	}
 	g.serial++
-	p := &Player{g.serial, name, bot, true, true}
+	p := &Player{ID: g.serial, Name: name, Bot: bot, Alive: true, Connected: true}
 	g.Players = append(g.Players, p)
 	if g.Host == -1 && !bot {
 		g.Host = p.ID
@@ -199,28 +203,43 @@ func (g *Room) move(id, target, revision int, spin bool) string {
 		return "Ход уже изменился"
 	}
 	p := g.byID(target)
+	lamp := target == lampTarget && !g.LightsOut
 	box := target == speakerTarget && !g.Radio.Broken
-	if !box && (p == nil || !p.Alive) {
+	if !box && !lamp && target != missTarget && (p == nil || !p.Alive) {
 		return "Выберите участника в игре"
 	}
 	charge, hit := g.device.Magazine.Activate(g.rng, spin)
 	g.Revision++
-	g.Shot = &Shot{g.Revision, id, target, spin, hit, int(g.rng.Int31n(1 << 30)), charge.Effect}
+	g.Shot = &Shot{Seq: g.Revision, Actor: id, Target: target, Spin: spin, Hit: hit, Seed: int(g.rng.Int31n(1 << 30)), Effect: charge.Effect}
 	if hit && box {
 		g.Radio.Broken = true
 		g.Radio.Seq++
 		g.Shot.Effect = "speaker"
+	} else if hit && lamp {
+		g.LightsOut = true
+		g.Shot.Effect = "lamp"
+	} else if hit && target == missTarget {
+		g.Shot.Effect = "miss"
 	} else if hit {
 		p.Alive = false
 	}
 	g.settle(id, hit || target != id)
 	if hit && g.Phase == "match" {
 		g.device.Magazine.Refill(g.rng, g.device.Load)
-		if !box {
+		if p != nil {
 			g.Round++
 		}
 	}
+	for _, reward := range modes[g.Mode].rewards {
+		reward(g, *g.Shot)
+	}
 	return ""
+}
+func (g *Room) aimedMove(id, target, revision, seenLean int, spin bool) string {
+	for _, modify := range modes[g.Mode].modifiers {
+		target = modify(g, id, target, seenLean)
+	}
+	return g.move(id, target, revision, spin)
 }
 func (g *Room) botTurn() {
 	p := g.byID(g.Turn)
@@ -233,7 +252,18 @@ func (g *Room) botTurn() {
 			targets = append(targets, q.ID)
 		}
 	}
-	g.move(p.ID, targets[g.rng.Intn(len(targets))], g.Revision, g.rng.Intn(2) == 0)
+	target := targets[g.rng.Intn(len(targets))]
+	seenLean := g.byID(target).Lean
+	if target != p.ID {
+		// Sometimes a bot tracks the old upright position or guesses wrong in the dark.
+		if g.LightsOut && g.rng.Intn(3) != 0 {
+			target = missTarget
+		}
+		if seenLean != 0 && g.rng.Intn(2) == 0 {
+			seenLean = 0
+		}
+	}
+	g.aimedMove(p.ID, target, g.Revision, seenLean, g.rng.Intn(2) == 0)
 }
 func (g *Room) returnLobby(id int) string {
 	if g.Phase != "end" || id != g.Host {
@@ -243,12 +273,14 @@ func (g *Room) returnLobby(id int) string {
 	for _, p := range g.Players {
 		if p.Connected {
 			p.Alive = true
+			p.Lean = 0
 			seats = append(seats, p)
 		}
 	}
 	g.Players = seats
 	g.Phase = "lobby"
 	g.repairRadio()
+	g.LightsOut = false
 	g.Turn = -1
 	g.Winner = -1
 	g.Round = 0

@@ -1,0 +1,20 @@
+newmtl enamelBlue_2858AB
+Kd 0.1569 0.3451 0.6706
+
+newmtl enamelRed_D64435
+Kd 0.8392 0.2667 0.2078
+
+newmtl enamelGreen_41AC63
+Kd 0.2549 0.6745 0.3882
+
+newmtl enamelYellow_F1C337
+Kd 0.9451 0.7647 0.2157
+
+newmtl porcelain_F3E9CB
+Kd 0.9529 0.9137 0.7961
+
+newmtl bulb_FFF5D7
+Kd 1.0000 0.9608 0.8431
+
+newmtl rim_CBC7B4
+Kd 0.7961 0.7804 0.7059

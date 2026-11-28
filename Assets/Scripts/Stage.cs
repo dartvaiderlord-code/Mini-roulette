@@ -14,6 +14,19 @@ namespace Carousel
         public float Flash { get; private set; }
         readonly Transform[] balloonStands = new Transform[4];
 
+        public const int LampTarget = -12;
+        public bool Blackout { get; private set; }
+        readonly List<AimSurface.Instance> lampParts = new List<AimSurface.Instance>();
+        readonly Vector3 lampMount = V(0, 5.99f, 0);
+        int litLayers;
+
+        public void SetBlackout(bool dark)
+        {
+            Blackout = dark;
+            Eye.cullingMask = dark ? 0 : litLayers;
+            Eye.backgroundColor = Ink(dark ? 0x000000 : 0xF8D8A2);
+        }
+
         public bool Mild;
         readonly Dictionary<int, Fighter> cast = new Dictionary<int, Fighter>();
         Transform prop, rotor, flash;
@@ -26,13 +39,14 @@ namespace Carousel
         int active, focus, propTarget, propActor;
         Impact queued;
         float resolveAt;
-        Vector3 cameraBase, gaze;
+        Vector3 cameraBase, gaze, lastDirection;
         float shake, step, spinUntil;
         public void Setup()
         {
             var cam = Group(transform, "Камера", Vector3.zero);
             Eye = cam.gameObject.AddComponent<Camera>();
             Eye.depth = 10;
+            litLayers = Eye.cullingMask;
             Eye.fieldOfView = 41;
             Eye.nearClipPlane = .08f;
             Eye.farClipPlane = 60;
@@ -62,6 +76,9 @@ namespace Carousel
             sun.intensity = 1.07f;
             sun.shadows = LightShadows.Soft;
             Room();
+            var fixture = ModelLibrary.Load("Chandelier");
+            var mount = Group(transform, "Люстра", lampMount);
+            fixture.CollectSurfaces(fixture.Attach("fixture", mount), lampParts);
             var toys = ModelLibrary.Load("Playroom");
             toys.Attach("toys", transform);
             for (int i = 0; i < balloonStands.Length; i++)
@@ -238,6 +255,8 @@ namespace Carousel
 
         public void Show(TableState state, bool play)
         {
+            foreach (var seat in state.players)
+                if (cast.TryGetValue(seat.id, out var seated)) seated.LeanDirection = seat.lean;
             active = state.turn;
             var shot = state.shot;
             if (play && shot != null)
@@ -246,6 +265,7 @@ namespace Carousel
                 queued = shot;
                 propActor = shot.actor;
                 propTarget = shot.target;
+                lastDirection = shot.direction?.Length == 3 ? V(shot.direction[0], shot.direction[1], shot.direction[2]) : Vector3.zero;
                 resolveAt = Time.time + (shot.spin ? .38f : .18f);
                 step = resolveAt + .34f;
                 if (shot.spin)
@@ -254,6 +274,9 @@ namespace Carousel
                     speaker.PlayOneShot(whirr, .55f);
                 }
             }
+
+            if (!(queued != null && queued.effect == "lamp"))
+                SetBlackout(state.lightsOut);
 
             foreach (var p in state.players)
                 if (!p.alive && !(queued != null && queued.hit && queued.target == p.id) && cast.TryGetValue(p.id, out var f))
@@ -266,6 +289,7 @@ namespace Carousel
                 return;
             var shot = queued;
             queued = null;
+            if (shot.effect == "lamp") SetBlackout(true);
             speaker.PlayOneShot(shot.hit ? pop : click, shot.hit ? .8f : .6f);
             if (shot.hit) { recoil = 1; Flash = 1; }
             if (shot.hit && shot.target == SpeakerTarget) speaker.PlayOneShot(scatter, .56f);
@@ -352,8 +376,11 @@ namespace Carousel
                 dir.y = 0;
             }
 
+            if (Time.time < step && propTarget == 0 && lastDirection.sqrMagnitude > .01f)
+                dir = lastDirection;
             if (Time.time < step && cast.TryGetValue(propTarget, out var target))
                 dir = target.Head.position - pos;
+            if (Time.time < step && propTarget == LampTarget) dir = lampMount - Vector3.up - pos;
             if (Time.time < step && propTarget == SpeakerTarget) dir = cabinet.position + Vector3.up * 1.35f - pos;
             PositionProp(pos, dir, holder);
         }

@@ -282,3 +282,55 @@ func TestSessionSeatingAndClockwiseTurns(t *testing.T) {
 		}
 	}
 }
+
+func TestLampAndMissDoNotEliminatePlayers(t *testing.T) {
+	g := match(t, 3)
+	a := g.Turn
+	g.device.Magazine = &Ring{slots: []*Charge{nil, {Effect: "burst"}}}
+	if e := g.move(a, lampTarget, g.Revision, false); e != "" || g.LightsOut || g.Turn == a {
+		t.Fatal("blank at fixture", e)
+	}
+	for _, target := range []int{lampTarget, missTarget} {
+		g.device.Magazine = &Ring{slots: []*Charge{{Effect: "burst"}}}
+		actor := g.Turn
+		if e := g.move(actor, target, g.Revision, false); e != "" || !g.LightsOut || !g.Shot.Hit || g.Turn == actor || g.survivors() != 3 || g.Round != 1 {
+			t.Fatal("loaded shot", e, g.State)
+		}
+		if g.device.Magazine.(*Ring).slots[0] == nil {
+			t.Fatal("empty magazine after live miss")
+		}
+	}
+	for g.Phase == "match" {
+		g.move(g.Turn, g.Turn, g.Revision, false)
+	}
+	if e := g.returnLobby(g.Host); e != "" || g.LightsOut {
+		t.Fatal("rematch in darkness", e)
+	}
+}
+
+func TestMadnessDodge(t *testing.T) {
+	g := match(t, 3)
+	a, b := g.Turn, g.Players[0].ID
+	if a == b {
+		b = g.Players[1].ID
+	}
+	rev := g.Revision
+	if g.setLean(b, 1) == "" {
+		t.Fatal("classic allowed lean")
+	}
+	g.Mode = madnessMode
+	if g.setLean(b, 2) == "" || g.setLean(b, -1) != "" || rev != g.Revision || g.Turn != a {
+		t.Fatal("invalid pose or turn revision")
+	}
+	g.device.Magazine = &Ring{slots: []*Charge{{Effect: "burst"}}}
+	if e := g.aimedMove(a, b, rev, 0, false); e != "" || !g.byID(b).Alive || g.Shot.Target != missTarget {
+		t.Fatal("stale aim didn't miss", e)
+	}
+	g.Turn = a
+	if e := g.aimedMove(a, b, g.Revision, -1, false); e != "" || g.byID(b).Alive {
+		t.Fatal("aim on displaced player", e)
+	}
+	if g.setLean(b, 0) == "" {
+		t.Fatal("eliminated player changed pose")
+	}
+}
