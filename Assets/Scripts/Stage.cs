@@ -104,20 +104,29 @@ namespace Carousel
         void Room()
         {
             Box(transform, V(0, -.16f, 0), V(22, .3f, 22), 0xE8CD99);
+            const float tileSize = 1.5f, edge = .005f;
             for (int x = -5; x <= 5; x++)
-                for (int z = -4; z <= 4; z++)
-                    if ((x + z) % 2 == 0)
-                        Box(transform, V(x * 1.5f, -.005f, z * 1.5f), V(1.49f, .011f, 1.49f), 0xE4BD8B);
+                for (int z = -6; z <= 3; z++)
+                {
+                    float left = Mathf.Max(-6.90f, (x - .5f) * tileSize + edge);
+                    float right = Mathf.Min(6.90f, (x + .5f) * tileSize - edge);
+                    float near = Mathf.Max(-8.30f, (z - .5f) * tileSize + edge);
+                    float far = Mathf.Min(5.30f, (z + .5f) * tileSize - edge);
+                    if (left >= right || near >= far) continue;
+                    int color = (x + z) % 2 == 0 ? 0xE4BD8B : 0xE8CD99;
+                    Box(transform, V((left + right) / 2, -.005f, (near + far) / 2),
+                        V(right - left, .011f, far - near), color);
+                }
             Wall(V(0, 3.3f, 5.4f), V(22, 6.6f, .2f), 0xF0D9A7);
             Wall(V(0, 1.0f, 5.24f), V(22, 2, .14f), 0x6A9F9A);
-            Box(transform, V(0, 2.02f, 5.13f), V(22, .105f, .15f), Cream);
+            Wall(V(0, 2.02f, 5.19f), V(13.85f, .105f, .27f), Cream);
             for (int i = -12; i <= 12; i++)
                 Box(transform, V(i * .7f, .98f, 5.13f), V(.028f, 1.94f, .05f), 0x578C88);
             for (int s = -1; s <= 1; s += 2)
             {
                 Wall(V(s * 7, 3, -1.5f), V(.2f, 6, 13.8f), 0xF3DEAD);
                 Wall(V(s * 7, 1, -1.5f), V(.24f, 2, 13.8f), 0x75A4A0);
-                Box(transform, V(s * 6.86f, 2.03f, -1.5f), V(.13f, .095f, 13.8f), Cream);
+                Wall(V(s * 6.86f, 2.02f, -1.52f), V(.13f, .105f, 13.15f), Cream);
                 for (int j = -3; j <= 2; j++)
                 {
                     float z = j * 2 + .4f;
@@ -141,6 +150,7 @@ namespace Carousel
             ceiling.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             Wall(V(0, 3, -8.4f), V(14, 6, .18f), 0xEBCFA0);
             Wall(V(0, 1, -8.26f), V(14, 2, .14f), 0x79A9A2);
+            Wall(V(0, 2.02f, -8.22f), V(13.85f, .105f, .25f), Cream);
             for (int j = -4; j <= 4; j++)
             {
                 var tile = Box(transform, V(j * 1.36f, 2.85f, -8.23f), V(.54f, .54f, .08f), Fighter.Colors[(j + 5) % 5]);

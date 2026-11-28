@@ -69,7 +69,6 @@ namespace Carousel
             PlayerPrefs.SetInt("volume", volume);
             PlayerPrefs.SetInt("speakerVolume", speakerVolume);
             radioNoise.volume = speakerVolume / 100f;
-            nextWebState = 0;
             AudioListener.volume = volume / 100f;
             PlayerPrefs.Save();
             stage.FieldOfView = fov;

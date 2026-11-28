@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.IO;
 using System.Numerics;
 using Raylib_cs;
 using U = UnityEngine;
@@ -12,7 +13,9 @@ internal sealed unsafe class SceneRenderer : IDisposable
     const int ShadowSize = 1024;
     readonly Dictionary<string, Mesh> primitives = new();
     static readonly Dictionary<U.Mesh, Mesh[]> sectors = new();
-    readonly List<(Mesh mesh, Matrix4x4 transform, Color color, bool castsShadow)> draws = new();
+    readonly List<(Mesh mesh, Matrix4x4 transform, U.Material surface, bool castsShadow)> draws = new();
+    readonly Dictionary<string, Texture2D> textures = new();
+    readonly Texture2D white;
     readonly List<U.TextMesh> text = new();
     readonly Material lit, shadow;
     readonly RenderTexture2D shadowMap;
@@ -27,11 +30,14 @@ internal sealed unsafe class SceneRenderer : IDisposable
         #version 330
         in vec3 vertexPosition;
         in vec3 vertexNormal;
+        in vec2 vertexTexCoord;
         uniform mat4 mvp;
         uniform mat4 matModel;
         out vec3 pos;
         out vec3 norm;
+        out vec2 surfaceUV;
         void main(){
+            surfaceUV = vertexTexCoord;
             pos = (matModel*vec4(vertexPosition,1.0)).xyz;
             norm = mat3(transpose(inverse(matModel)))*vertexNormal;
             gl_Position=mvp*vec4(vertexPosition,1.0);
@@ -54,7 +60,8 @@ internal sealed unsafe class SceneRenderer : IDisposable
         uniform vec4 colDiffuse, flash;
         uniform vec3 eyePosition;
         uniform vec3 origin,forwardDir,basisX,basisY;
-        uniform sampler2D shadeMap;
+        uniform sampler2D shadeMap, texture0;
+        in vec2 surfaceUV;
         out vec4 result;
         void main(){
             vec3 p=pos-origin,n=normalize(norm);
@@ -87,7 +94,7 @@ internal sealed unsafe class SceneRenderer : IDisposable
             float spec=pow(max(dot(n,normalize(view-forwardDir)),0.),30.)*visibility;
             float sky=pow(clamp(reflect(-view,n).y*.5+.5,0.,1.),4.);
             vec3 metalLight=colDiffuse.a*(.29*spec+.18*sky)*vec3(.88,.94,1.);
-            result=vec4(colDiffuse.rgb*(fill+sunlight+glint*vec3(1,.7,.3))+metalLight,1);
+            result=vec4(texture(texture0,surfaceUV).rgb*colDiffuse.rgb*(fill+sunlight+glint*vec3(1,.7,.3))+metalLight,1);
         }
         """;
     public SceneRenderer()
@@ -110,6 +117,17 @@ internal sealed unsafe class SceneRenderer : IDisposable
         litShader = LoadShaderFromMemory(Vertex, Surface);
         lit = LoadMaterialDefault();
         lit.Shader = litShader;
+        white = lit.Maps[0].Texture;
+        foreach (string name in new[] { "RevolverWood", "RevolverSteel" })
+        {
+            var texture = LoadTexture(Path.Combine(AppContext.BaseDirectory,"Resources","Surfaces",name + ".png"));
+            if (IsTextureValid(texture))
+            {
+                GenTextureMipmaps(ref texture);
+                SetTextureFilter(texture, TextureFilter.Trilinear);
+                textures.Add(name, texture);
+            }
+        }
         shadow = LoadMaterialDefault();
         shadow.Shader = depthShader;
         lit.Maps[(int)MaterialMapIndex.Metalness].Texture = shadowMap.Texture;
@@ -150,6 +168,18 @@ internal sealed unsafe class SceneRenderer : IDisposable
             var mesh = new Mesh(indices.Length, indices.Length / 3);
             mesh.AllocVertices();
             mesh.AllocNormals();
+            if (shape.uv != null)
+            {
+                mesh.AllocTexCoords();
+                var uv = mesh.TexCoordsAs<Vector2>();
+                for (int i = 0; i < indices.Length; i += 3)
+                {
+                    U.Vector2 a = shape.uv[indices[i]], b = shape.uv[indices[i+2]], c = shape.uv[indices[i+1]];
+                    uv[i] = new Vector2(a.x, 1-a.y);
+                    uv[i+1] = new Vector2(b.x, 1-b.y);
+                    uv[i+2] = new Vector2(c.x, 1-c.y);
+                }
+            }
             var vertices = mesh.VerticesAs<Vector3>();
             var normals = mesh.NormalsAs<Vector3>();
             for (int i = 0; i < indices.Length; i += 3)
@@ -209,12 +239,12 @@ internal sealed unsafe class SceneRenderer : IDisposable
             var matrix = Matrix4x4.Transpose(reflectZ * obj.transform.world * reflectZ);
             bool castsShadow = renderer.shadowCastingMode != U.Rendering.ShadowCastingMode.Off;
             if (obj.primitive != null)
-                draws.Add((primitives[obj.primitive], matrix, SurfaceColor(renderer.sharedMaterial), castsShadow));
+                draws.Add((primitives[obj.primitive], matrix, renderer.sharedMaterial, castsShadow));
             else if (obj.GetComponent<U.MeshFilter>()?.sharedMesh is U.Mesh shape)
             {
                 var parts = Upload(shape);
                 for (int i = 0; i < parts.Length; i++)
-                    draws.Add((parts[i], matrix, SurfaceColor(renderer.sharedMaterials[i]), castsShadow));
+                    draws.Add((parts[i], matrix, renderer.sharedMaterials[i], castsShadow));
             }
         }
 
@@ -230,7 +260,8 @@ internal sealed unsafe class SceneRenderer : IDisposable
         BeginMode3D(camera);
         foreach (var d in draws)
         {
-            lit.Maps[0].Color = d.color;
+            lit.Maps[0].Color = SurfaceColor(d.surface);
+            lit.Maps[0].Texture = d.surface.surface != null && textures.TryGetValue(d.surface.surface, out var texture) ? texture : white;
             DrawMesh(d.mesh, lit, d.transform);
         }
 
@@ -281,6 +312,7 @@ internal sealed unsafe class SceneRenderer : IDisposable
         foreach (var mesh in primitives.Values)
             UnloadMesh(mesh);
         // Default material maps refer to the shared white texture and our shadow target.
+        foreach (var texture in textures.Values) UnloadTexture(texture);
         MemFree(lit.Maps);
         MemFree(shadow.Maps);
         UnloadShader(litShader);

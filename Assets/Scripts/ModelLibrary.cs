@@ -13,6 +13,7 @@ namespace Carousel
     {
         static readonly Dictionary<string, ModelLibrary> models = new Dictionary<string, ModelLibrary>();
         static readonly Dictionary<string, Material> metals = new Dictionary<string, Material>();
+        readonly bool textured;
         readonly Dictionary<string, Part> parts = new Dictionary<string, Part>();
 
         sealed class Part
@@ -35,6 +36,7 @@ namespace Carousel
 
         ModelLibrary(string path)
         {
+            textured = Path.GetFileNameWithoutExtension(path) == "Revolver";
             var positions = new List<Vector3>();
             var local = new List<Vector3>();
             var groups = new Dictionary<string, List<int>>();
@@ -46,8 +48,27 @@ namespace Carousel
                 var pivot = Vector3.zero;
                 foreach (var point in local) pivot += point;
                 pivot /= local.Count;
+                Vector2[] uv = null;
+                if (textured && (name == "frame" || name == "cylinder"))
+                {
+                    uv = new Vector2[local.Count];
+                    for (int i = 0; i < local.Count; i += 3)
+                    {
+                        var a = local[i+1] - local[i];
+                        var b = local[i+2] - local[i];
+                        float x = Mathf.Abs(a.y*b.z-a.z*b.y), y = Mathf.Abs(a.z*b.x-a.x*b.z), z = Mathf.Abs(a.x*b.y-a.y*b.x);
+                        for (int j = i; j < i+3; j++)
+                        {
+                            var v = local[j];
+                            uv[j] = x >= y && x >= z ? new Vector2(v.z * 2.8f, v.y * 2.8f)
+                                : y >= z ? new Vector2(v.x * 2.8f, v.z * 2.8f)
+                                : new Vector2(v.x * 2.8f, v.y * 2.8f);
+                        }
+                    }
+                }
                 for (int i = 0; i < local.Count; i++) local[i] -= pivot;
                 var mesh = new Mesh { name = name, vertices = local.ToArray(), subMeshCount = groups.Count };
+                if (uv != null) mesh.uv = uv;
                 var finishes = new List<string>();
                 foreach (var entry in groups)
                 {
@@ -94,24 +115,33 @@ namespace Carousel
 
         static float Number(string value) => float.Parse(value, CultureInfo.InvariantCulture);
 
-        static Material FinishMaterial(string finish, Func<string, int, int> palette)
+        Material FinishMaterial(string finish, Func<string, int, int> palette)
         {
             int split = finish.LastIndexOf('_');
             string kind = finish.Substring(0, split);
             int color = int.Parse(finish.Substring(split + 1), NumberStyles.HexNumber, CultureInfo.InvariantCulture);
             if (palette != null) color = palette(kind, color);
-            if (kind != "steel" && kind != "blue" && kind != "edge" && kind != "brass")
-                return Paint(color);
-            if (!metals.TryGetValue(finish, out var metal))
+            bool isMetal = kind == "steel" || kind == "blue" || kind == "edge" || kind == "brass";
+            string surface = null;
+            if (textured)
+            {
+                if (isMetal) surface = "RevolverSteel";
+                else if (kind == "walnut" || kind == "woodgrain" || kind == "woodlight") surface = "RevolverWood";
+            }
+            if (!isMetal && surface == null) return Paint(color);
+            string key = surface == null ? finish : surface + finish;
+            if (!metals.TryGetValue(key, out var metal))
             {
                 metal = new Material(Paint(color)) { color = Ink(color) };
 #if CAROUSEL_PORTABLE
-                metal.sheen = .78f;
+                metal.sheen = isMetal ? .78f : .05f;
+                metal.surface = surface;
 #else
-                metal.SetFloat("_Metallic", .63f);
-                metal.SetFloat("_Glossiness", .58f);
+                metal.SetFloat("_Metallic", isMetal ? .63f : 0);
+                metal.SetFloat("_Glossiness", isMetal ? .58f : .25f);
+                if (surface != null) metal.mainTexture = Resources.Load<Texture2D>("Surfaces/" + surface);
 #endif
-                metals.Add(finish, metal);
+                metals.Add(key, metal);
             }
             return metal;
         }

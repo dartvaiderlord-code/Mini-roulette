@@ -19,9 +19,8 @@ import (
 const protocol = 1
 
 type command struct {
-	URL      string `json:"url"`
+	Count    int    `json:"count"`
 	Mode     string `json:"mode"`
-	Seq      int    `json:"seq"`
 	Ticket   string `json:"ticket"`
 	File     string `json:"file"`
 	Size     int    `json:"size"`
@@ -100,12 +99,8 @@ func (t *table) handle(c *client, q command) {
 		}
 	} else {
 		switch q.Type {
-		case "station", "advance", "source":
-			if q.Type == "source" {
-				err = g.setYouTube(c.id, q.URL)
-			} else {
-				err = g.changeRadio(c.id, q.Mode, q.Type == "advance", q.Seq)
-			}
+		case "station":
+			err = g.changeRadio(c.id, q.Mode)
 			if err == "" {
 				t.notify()
 				return
@@ -137,7 +132,7 @@ func (t *table) serve(conn net.Conn) {
 	if e != nil || json.Unmarshal(line, &first) != nil {
 		return
 	}
-	if first.Type == "upload" || first.Type == "fetch" {
+	if first.Type == "playlist" || first.Type == "fetch" {
 		t.media(conn, in, first)
 		return
 	}

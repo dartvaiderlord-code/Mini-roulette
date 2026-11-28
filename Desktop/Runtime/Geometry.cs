@@ -3,6 +3,12 @@ using N = System.Numerics;
 
 namespace UnityEngine
 {
+    public struct Vector2
+    {
+        public readonly float x, y;
+        public Vector2(float x, float y) { this.x = x; this.y = y; }
+    }
+
     public struct Vector3
     {
         public float x, y, z;

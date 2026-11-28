@@ -8,7 +8,7 @@ namespace Carousel
         public const int SpeakerTarget = -11;
         Transform cabinet, bassLow, bassHigh, led, damage;
         readonly Vector3 cabinetBase = V(2.25f, .015f, -5.42f);
-        bool radioPresent, broken, dancing;
+        bool radioPresent, broken, playingTrack, dancing;
         float musicBeat;
 
         void BuildSpeaker()
@@ -27,7 +27,8 @@ namespace Carousel
         {
             radioPresent = present;
             broken = smashed;
-            dancing = present && !smashed && playing;
+            playingTrack = playing;
+            dancing = false;
             led.gameObject.SetActive(!broken);
             damage.gameObject.SetActive(broken);
         }
@@ -36,7 +37,7 @@ namespace Carousel
 
         public void AnimateSpeaker(float songTime, float bpm, float offset)
         {
-            dancing = radioPresent && !broken && songTime >= 0;
+            dancing = radioPresent && !broken && playingTrack && songTime >= 0;
             musicBeat = (songTime - offset) * (bpm > 0 ? bpm : 114) / 60f;
         }
 

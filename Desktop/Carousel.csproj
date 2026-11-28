@@ -15,7 +15,7 @@
     <Content Include="../Assets/StreamingAssets/Models/*" Exclude="../Assets/StreamingAssets/Models/*.meta" Link="Models/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include="../Assets/StreamingAssets/Audio-Credits.txt" Link="Resources/Audio-Credits.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include="../Assets/StreamingAssets/Music/*.ogg" Link="Music/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
-    <Content Include="../Assets/StreamingAssets/RadioPlayer.html" Link="RadioPlayer.html" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="../Assets/Resources/Surfaces/*.png" Link="Resources/Surfaces/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include="Resources/*" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include="../Assets/StreamingAssets/Host/carousel-windows-amd64.exe" Link="Host/carousel-windows-amd64.exe" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' == 'win-x64'"/>
     <Content Include="../Assets/StreamingAssets/Host/carousel-linux-amd64" Link="Host/carousel-linux-amd64" CopyToOutputDirectory="PreserveNewest" Condition="'$(RuntimeIdentifier)' != 'win-x64'"/>

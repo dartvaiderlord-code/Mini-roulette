@@ -77,16 +77,17 @@ type State struct {
 }
 type Room struct {
 	State
-	rng    *rand.Rand
-	device Device
-	serial int
-	seated bool
-	custom *recording
-	mix    []int
+	rng         *rand.Rand
+	device      Device
+	serial      int
+	seated      bool
+	custom      []recording
+	customIndex int
+	mix         []int
 }
 
 func NewRoom(rng *rand.Rand) *Room {
-	g := &Room{State: State{Radio: &station{Mode: "offline", YouTube: youtubeSource{Playlist: defaultPlaylist}}, IndependentSpin: true, Phase: "lobby", Turn: -1, Winner: -1, Host: -1}, rng: rng, device: Device{"Карусель", &Ring{slots: make([]*Charge, 6)}, Charge{"burst"}}}
+	g := &Room{State: State{Radio: &station{Mode: defaultStation}, IndependentSpin: true, Phase: "lobby", Turn: -1, Winner: -1, Host: -1}, rng: rng, device: Device{"Карусель", &Ring{slots: make([]*Charge, 6)}, Charge{"burst"}}}
 	g.playNext(time.Now().UnixMilli(), false)
 	return g
 }

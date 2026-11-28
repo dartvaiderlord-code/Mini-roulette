@@ -217,6 +217,7 @@ namespace UnityEngine
     {
         public Color color;
         public float sheen;
+        public string surface;
         public Material()
         {
         }
@@ -257,6 +258,7 @@ namespace UnityEngine
     public class Mesh : Object
     {
         public Vector3[] vertices;
+        public Vector2[] uv;
         public int subMeshCount { get => tris.Length; set => Array.Resize(ref tris, value); }
         public int[][] tris = Array.Empty<int[]>();
         public void SetTriangles(int[] t, int i) => tris[i] = t;

@@ -178,34 +178,46 @@ func TestShootingSpeakerConsumesSlotAndRepairsForRematch(t *testing.T) {
 		t.Fatal("speaker not repaired", e)
 	}
 }
-func TestRoomPlaylistAndConductor(t *testing.T) {
+func TestRoomPlaylists(t *testing.T) {
 	g := match(t, 2)
-	first := g.Radio.Track.File
-	seen := map[string]bool{first: true}
-	for i := 1; i < len(catalog.Offline); i++ {
-		now := g.Radio.Starts + g.Radio.Track.Duration
-		if !g.radioDue(now) || seen[g.Radio.Track.File] || g.Radio.Starts != now+staticMillis {
+	if g.Radio.Mode != "party" || g.changeRadio(-1, "horror") == "" {
+		t.Fatal(g.Radio)
+	}
+	for _, mode := range []string{"party", "horror"} {
+		if e := g.changeRadio(g.Host, mode); e != "" {
+			t.Fatal(e)
+		}
+		if len(catalog[mode]) == 0 {
+			t.Fatal("empty built-in playlist", mode)
+		}
+		first := g.Radio.Track.File
+		seen := map[string]bool{first: true}
+		for i := 1; i < len(catalog[mode]); i++ {
+			now := g.Radio.Starts + g.Radio.Track.Duration
+			if !g.radioDue(now) || seen[g.Radio.Track.File] || g.Radio.Starts != now+staticMillis {
+				t.Fatal(g.Radio)
+			}
+			seen[g.Radio.Track.File] = true
+		}
+		last := g.Radio.Track.File
+		g.radioDue(g.Radio.Starts + g.Radio.Track.Duration)
+		if g.Radio.Track.File == last {
+			t.Fatal("shuffle repeated across bags")
+		}
+	}
+	if g.changeRadio(g.Host, "youtube") == "" {
+		t.Fatal("obsolete station")
+	}
+	if g.changeRadio(g.Host, "custom") != "" || g.Radio.Track.File != "" || g.radioDue(g.Radio.Starts+3600000) {
+		t.Fatal("empty custom station", g.Radio)
+	}
+	g.custom = []recording{{track: track{File: "first", Duration: 500}}, {track: track{File: "second", Duration: 500}}}
+	g.startStation("custom")
+	for _, file := range []string{"first", "second", "first"} {
+		if g.Radio.Track.File != file {
 			t.Fatal(g.Radio)
 		}
-		seen[g.Radio.Track.File] = true
-	}
-	last := g.Radio.Track.File
-	g.radioDue(g.Radio.Starts + g.Radio.Track.Duration)
-	if g.Radio.Track.File == last {
-		t.Fatal("shuffle repeated across bags")
-	}
-	if g.changeRadio(-1, "youtube", false, 0) == "" {
-		t.Fatal("guest changed mode")
-	}
-	if g.changeRadio(g.Host, "youtube", false, 0) != "" || g.radioDue(g.Radio.Starts+3600000) {
-		t.Fatal("online clock")
-	}
-	seq := g.Radio.Seq
-	if g.changeRadio(g.Host, "", true, seq) != "" || g.Radio.Index != 1 || g.changeRadio(g.Host, "", true, seq) == "" {
-		t.Fatal("duplicate online track end")
-	}
-	if g.changeRadio(g.Host, "favorite", false, 0) != "" || g.Radio.Track != catalog.Favorite {
-		t.Fatal("favorite")
+		g.radioDue(g.Radio.Starts + g.Radio.Track.Duration)
 	}
 }
 
@@ -268,32 +280,5 @@ func TestSessionSeatingAndClockwiseTurns(t *testing.T) {
 		if len(hostSeats) != n || len(openers) != n || len(rematchOpeners) != n {
 			t.Fatalf("incomplete seat/opener coverage for %d players", n)
 		}
-	}
-}
-
-func TestSharedYouTubeSources(t *testing.T) {
-	g := match(t, 2)
-	g.changeRadio(g.Host, "youtube", false, 0)
-	for _, bad := range []string{"file:///tmp/song", "https://youtube.com.example/live/12345678901", "https://www.youtube.com/watch?v=short", "https://youtube.com/@radio"} {
-		if g.setYouTube(g.Host, bad) == "" {
-			t.Fatalf("invalid source %q", bad)
-		}
-	}
-	if g.setYouTube(-1, "https://youtu.be/0123456789a") == "" {
-		t.Fatal("guest changed source")
-	}
-	for _, link := range []string{"https://www.youtube.com/live/0123456789a?si=example", "https://youtu.be/0123456789a", "https://m.youtube.com/watch?v=0123456789a"} {
-		seq := g.Radio.Seq
-		if e := g.setYouTube(g.Host, link); e != "" || g.Radio.YouTube.Video != "0123456789a" || g.Radio.Seq <= seq || g.Radio.Index != 0 {
-			t.Fatal(link, e, g.Radio)
-		}
-	}
-	if e := g.setYouTube(g.Host, "https://youtube.com/watch?v=0123456789a&list=PLcustom987"); e != "" || g.Radio.YouTube.Playlist != "PLcustom987" || g.Radio.YouTube.Video != "" {
-		t.Fatal(e, g.Radio)
-	}
-	g.changeRadio(g.Host, "offline", false, 0)
-	g.changeRadio(g.Host, "youtube", false, 0)
-	if g.Radio.YouTube.Playlist != "PLcustom987" {
-		t.Fatal("lost source")
 	}
 }

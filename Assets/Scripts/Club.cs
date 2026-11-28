@@ -99,7 +99,7 @@ namespace Carousel
         {
             Grab(false);
             link?.Dispose();
-            if (deck != null) { ResetRadio(false); deck.Dispose(); online.Dispose(); }
+            if (deck != null) { ResetRadio(false); deck.Dispose(); }
             if (stage) stage.ReleaseCast();
             ModelLibrary.Release();
         }

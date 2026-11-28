@@ -1,6 +1,6 @@
 Carousel sound design
 
-Menu music, the ten offline playlist recordings, the favorite, Click and Static were supplied for this project. The favorite source is identical to offline track Mix06. The supplied recordings were transcoded to Ogg Vorbis.
+Menu music, the 20 Party tracks, the 20 Horror tracks, Click and Static were supplied for this project. The supplied recordings were transcoded to Ogg Vorbis.
 
 Report and Ratchet are edited mixes of Red Eclipse's pistol primary, primaryfar2 and reload recordings and sfx/shell2. Fracture, Scatter and Spill combine the project's debris2, splashin, splashout2 and waterfall_indoor with additional edits. Changes include trimming, layering, pitch changes, filtering and room reflections. Red Eclipse Team (including Q009, xJoJox and Quinton Reeves); ambient sound credits include Quinton Reeves and Alex Anguix. The five adapted clips are distributed under CC BY-SA 4.0.
 https://github.com/redeclipse/sounds/tree/ae74727c8e56a4c1d0638d2eb3e9d016cdd9cade

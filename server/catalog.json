@@ -1,81 +1,246 @@
 {
-  "favorite": {
-    "file": "Mix06.ogg",
-    "title": "Запрещённые барабанщики — Убили негра",
-    "duration": 218422,
-    "bpm": 147.66,
-    "beatOffset": 0.372
-  },
-  "offline": [
+  "party": [
     {
-      "file": "Mix01.ogg",
-      "title": "Krusty Krab (Remix)",
-      "duration": 134492,
-      "bpm": 99.38,
-      "beatOffset": 0.557
+      "file": "Party01.ogg",
+      "title": "chin-chan-chon-chi-chicha-chochi",
+      "duration": 20041,
+      "bpm": 95.7,
+      "beatOffset": 0.255
     },
     {
-      "file": "Mix02.ogg",
-      "title": "OMFG — Hello",
+      "file": "Party02.ogg",
+      "title": "OMFG - Hello",
       "duration": 226308,
       "bpm": 105.47,
       "beatOffset": 0.081
     },
     {
-      "file": "Mix03.ogg",
-      "title": "Три полоски",
+      "file": "Party03.ogg",
+      "title": "OST Shrek — Somebody once told me",
+      "duration": 201735,
+      "bpm": 103.36,
+      "beatOffset": 0.372
+    },
+    {
+      "file": "Party04.ogg",
+      "title": "Fake Hypocrite — PEPPA PIG THEME SONG",
+      "duration": 182937,
+      "bpm": 99.38,
+      "beatOffset": 0.546
+    },
+    {
+      "file": "Party05.ogg",
+      "title": "this-guy-was-one-of-those",
+      "duration": 14041,
+      "bpm": 129.2,
+      "beatOffset": 0.441
+    },
+    {
+      "file": "Party06.ogg",
+      "title": "SpongeBob — Krusty Krab (Remix)",
+      "duration": 134492,
+      "bpm": 99.38,
+      "beatOffset": 0.557
+    },
+    {
+      "file": "Party07.ogg",
+      "title": "TRI POLOSKI — Три полоски",
       "duration": 104629,
       "bpm": 166.71,
-      "beatOffset": 0.302
+      "beatOffset": 0.348
     },
     {
-      "file": "Mix04.ogg",
-      "title": "Мем музыка",
-      "duration": 99846,
-      "bpm": 126.05,
-      "beatOffset": 0.221
+      "file": "Party08.ogg",
+      "title": "Unknown — social credit meme song original #2",
+      "duration": 178051,
+      "bpm": 139.67,
+      "beatOffset": 0.023
     },
     {
-      "file": "Mix05.ogg",
-      "title": "Смешарики — От винта!",
-      "duration": 201587,
+      "file": "Party09.ogg",
+      "title": "Александр Пистолетов - ПИРАТ, ФУЛЛ ВЕРСИЯ",
+      "duration": 220566,
       "bpm": 129.2,
-      "beatOffset": 0.128
+      "beatOffset": 0.116
     },
     {
-      "file": "Mix06.ogg",
-      "title": "Запрещённые барабанщики — Убили негра",
+      "file": "Party10.ogg",
+      "title": "Доктор Ливси — Идет под фонк",
+      "duration": 75976,
+      "bpm": 120.19,
+      "beatOffset": 0.441
+    },
+    {
+      "file": "Party11.ogg",
+      "title": "Запрещенные Барабанщики - Убили негра",
       "duration": 218422,
       "bpm": 147.66,
       "beatOffset": 0.372
     },
     {
-      "file": "Mix07.ogg",
+      "file": "Party12.ogg",
+      "title": "Неизвестен — А мы тут не при чем - YouTube",
+      "duration": 134715,
+      "bpm": 103.36,
+      "beatOffset": 0.244
+    },
+    {
+      "file": "Party13.ogg",
+      "title": "мемы — мем музыка",
+      "duration": 99846,
+      "bpm": 126.05,
+      "beatOffset": 0.221
+    },
+    {
+      "file": "Party14.ogg",
+      "title": "Смешарики - От винта!",
+      "duration": 201587,
+      "bpm": 129.2,
+      "beatOffset": 0.128
+    },
+    {
+      "file": "Party15.ogg",
       "title": "Astronomia — Coffin Dance",
       "duration": 154970,
       "bpm": 126.05,
       "beatOffset": 0.372
     },
     {
-      "file": "Mix08.ogg",
-      "title": "Toyota Yaris — Why’s This Dealer?",
-      "duration": 129749,
-      "bpm": 136.0,
-      "beatOffset": 0.139
+      "file": "Party16.ogg",
+      "title": "УКРАИНСКИЙ САЛО — CАЛО САЛО САЛО I МЕМ (Собака)",
+      "duration": 220172,
+      "bpm": 103.36,
+      "beatOffset": 0.012
     },
     {
-      "file": "Mix09.ogg",
-      "title": "Bad Piggies — Main Theme",
+      "file": "Party17.ogg",
+      "title": "baby_shark_sa",
+      "duration": 32641,
+      "bpm": 114.84,
+      "beatOffset": 0.012
+    },
+    {
+      "file": "Party18.ogg",
+      "title": "Bruni AFX _ alexbruni.ru_afx — Польская корова танцует (песня из мема)",
+      "duration": 18104,
+      "bpm": 120.19,
+      "beatOffset": 0.012
+    },
+    {
+      "file": "Party19.ogg",
+      "title": "Bad Piggies OST — Main Theme",
       "duration": 124245,
       "bpm": 156.61,
       "beatOffset": 0.36
     },
     {
-      "file": "Mix10.ogg",
-      "title": "Польская корова",
-      "duration": 18104,
-      "bpm": 120.19,
-      "beatOffset": 0.012
+      "file": "Party20.ogg",
+      "title": "Benjamin Zarkhin — Toyota Yaris bouncing to Niko B - Why's this dealer_ (Synchronized) (Full song)",
+      "duration": 129749,
+      "bpm": 136.0,
+      "beatOffset": 0.139
+    }
+  ],
+  "horror": [
+    {
+      "file": "Horror01.ogg",
+      "title": "Хоррор · трек 1",
+      "duration": 351000
+    },
+    {
+      "file": "Horror02.ogg",
+      "title": "Хоррор · трек 2",
+      "duration": 105620
+    },
+    {
+      "file": "Horror03.ogg",
+      "title": "Хоррор · трек 3",
+      "duration": 201000
+    },
+    {
+      "file": "Horror04.ogg",
+      "title": "Хоррор · трек 4",
+      "duration": 86714
+    },
+    {
+      "file": "Horror05.ogg",
+      "title": "Хоррор · трек 5",
+      "duration": 426000
+    },
+    {
+      "file": "Horror06.ogg",
+      "title": "Хоррор · трек 6",
+      "duration": 165818
+    },
+    {
+      "file": "Horror07.ogg",
+      "title": "Хоррор · трек 7",
+      "duration": 258000
+    },
+    {
+      "file": "Horror08.ogg",
+      "title": "Хоррор · трек 8",
+      "duration": 275940
+    },
+    {
+      "file": "Horror09.ogg",
+      "title": "Хоррор · трек 9",
+      "duration": 226299
+    },
+    {
+      "file": "Horror10.ogg",
+      "title": "Хоррор · трек 10",
+      "duration": 149308
+    },
+    {
+      "file": "Horror11.ogg",
+      "title": "Хоррор · трек 11",
+      "duration": 97455
+    },
+    {
+      "file": "Horror12.ogg",
+      "title": "Хоррор · трек 12",
+      "duration": 68441
+    },
+    {
+      "file": "Horror13.ogg",
+      "title": "Хоррор · трек 13",
+      "duration": 48000
+    },
+    {
+      "file": "Horror14.ogg",
+      "title": "Хоррор · трек 14",
+      "duration": 64052
+    },
+    {
+      "file": "Horror15.ogg",
+      "title": "Хоррор · трек 15",
+      "duration": 98304
+    },
+    {
+      "file": "Horror16.ogg",
+      "title": "Хоррор · трек 16",
+      "duration": 172539
+    },
+    {
+      "file": "Horror17.ogg",
+      "title": "Хоррор · трек 17",
+      "duration": 128549
+    },
+    {
+      "file": "Horror18.ogg",
+      "title": "Хоррор · трек 18",
+      "duration": 54857
+    },
+    {
+      "file": "Horror19.ogg",
+      "title": "Хоррор · трек 19",
+      "duration": 181420
+    },
+    {
+      "file": "Horror20.ogg",
+      "title": "Хоррор · трек 20",
+      "duration": 89258
     }
   ]
 }
