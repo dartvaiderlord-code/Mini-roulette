@@ -33,18 +33,18 @@ namespace Carousel
         };
         public readonly Transform Root, Torso, Head, Hand;
         Transform helmet;
+        readonly Transform hair;
         public void SetHelmet(bool equipped)
         {
-            if (!helmet && equipped)
+            if (Fallen) return;
+            if (equipped && !helmet)
             {
-                helmet = Group(Head, "Каска", Vector3.zero);
-                Ball(helmet,V(0,.086f,.004f),V(.47f,.38f,.47f),0x535D37);
-                Box(helmet,V(0,.049f,.210f),V(.39f,.09f,.056f),0x606B42);
-                Box(helmet,V(0,-.079f,.208f),V(.39f,.115f,.06f),0x465334);
-                foreach (int side in new[]{-1,1})
-                    Box(helmet,V(side*.183f,-.012f,.201f),V(.039f,.085f,.065f),0x52603B);
+                var model = ModelLibrary.Load("Helmet");
+                helmet = model.Attach("shell", Head);
+                model.CollectSurfaces(helmet, headSurfaces);
             }
             if (helmet) helmet.gameObject.SetActive(equipped);
+            hair.gameObject.SetActive(!equipped);
         }
         public int LeanDirection { get; set; }
         public float Roll { get; private set; }
@@ -52,7 +52,8 @@ namespace Carousel
 
         public readonly int Index;
 
-        readonly List<AimSurface.Instance> aimSurfaces = new List<AimSurface.Instance>();
+        readonly List<AimSurface.Instance> headSurfaces = new List<AimSurface.Instance>();
+        readonly List<AimSurface.Instance> bodySurfaces = new List<AimSurface.Instance>();
         readonly List<Mesh> clothingMarks = new List<Mesh>();
         readonly Transform shirt;
         readonly Transform ring, restingHand, neckJoin, neckEnd, neckPivot;
@@ -114,19 +115,31 @@ namespace Carousel
             Head.localScale = V(HeadWidths[i], 1, 1);
             model.AttachHead(Head, Palette);
             model.Attach("features", Head, Palette);
-            model.Attach("hair" + Cuts[i], Head, Palette);
+            hair = model.Attach("hair" + Cuts[i], Head, Palette);
             if (i == 0 || i == 4) model.Attach("beard0", Head, Palette);
             if (i == 2) model.Attach("beard1", Head, Palette);
-            model.CollectSurfaces(Root, aimSurfaces);
+            model.CollectSurfaces(Head, headSurfaces);
+            model.CollectSurfaces(neckJoin, headSurfaces);
+            model.CollectSurfaces(shirt, bodySurfaces);
+            model.CollectSurfaces(restingHand, bodySurfaces);
         }
 
-        public float AimDistance(Vector3 eye, Vector3 ray, float nearest)
+        public float AimDistance(Vector3 eye, Vector3 ray, float nearest, out bool body)
         {
+            body = false;
             // This world-space box encloses the seated pose, including both outstretched arms.
             Vector3 origin = Root.position;
             if (AimSurface.BoxDistance(eye, ray, origin + V(-1.7f, 0, -1.7f), origin + V(1.7f, 2.75f, 1.7f)) >= nearest)
                 return nearest;
-            foreach (var part in aimSurfaces)
+            float head = Distance(headSurfaces, eye, ray, nearest);
+            float closest = Distance(bodySurfaces, eye, ray, head);
+            body = closest < head;
+            return closest;
+        }
+
+        static float Distance(List<AimSurface.Instance> surfaces, Vector3 eye, Vector3 ray, float nearest)
+        {
+            foreach (var part in surfaces)
             {
                 var node = part.Node;
                 if (!node.gameObject.activeSelf) continue;
@@ -139,14 +152,14 @@ namespace Carousel
 
         public void HoldProp(bool holding) => restingHand.gameObject.SetActive(!holding);
 
-        public void Drop(bool animated, System.Random rng, Burst burst)
+        public void Drop(bool animated, System.Random rng, Burst burst, bool body = false)
         {
             if (Fallen)
                 return;
             Fallen = true;
-            neckJoin.gameObject.SetActive(false);
-            neckEnd.gameObject.SetActive(true);
-            if (animated)
+            neckJoin.gameObject.SetActive(body);
+            neckEnd.gameObject.SetActive(!body);
+            if (animated && !body)
             {
                 while (Head.childCount > 0)
                     burst.Fragment(Head.GetChild(Head.childCount - 1), Head.position, rng);
@@ -179,7 +192,7 @@ namespace Carousel
                 tableStain.localScale = V(.05f,1,.05f);
             }
 
-            Head.gameObject.SetActive(false);
+            Head.gameObject.SetActive(body);
         }
 
         public void Pose(bool active, float time, Vector3 attention)

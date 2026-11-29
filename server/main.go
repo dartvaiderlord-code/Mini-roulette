@@ -19,6 +19,7 @@ import (
 const protocol = 1
 
 type command struct {
+	Body      bool        `json:"body"`
 	Direction *[3]float32 `json:"direction"`
 	Lean      int         `json:"lean"`
 	Count     int         `json:"count"`
@@ -122,7 +123,7 @@ func (t *table) handle(c *client, q command) {
 		case "spin":
 			err = g.spin(c.id, q.Revision)
 		case "move":
-			err = g.aimedMove(c.id, q.Target, q.Revision, q.Lean, q.Spin)
+			err = g.aimedMove(c.id, q.Target, q.Revision, q.Lean, q.Spin, q.Body)
 			if err == "" && g.Shot.Target == missTarget && q.Direction != nil {
 				d := *q.Direction
 				length2 := d[0]*d[0] + d[1]*d[1] + d[2]*d[2]

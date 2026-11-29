@@ -46,6 +46,7 @@ type Device struct {
 }
 
 type Player struct {
+	Wounded bool `json:"wounded"`
 	Wallet
 	Lean      int    `json:"lean"`
 	ID        int    `json:"id"`
@@ -55,6 +56,7 @@ type Player struct {
 	Connected bool   `json:"connected"`
 }
 type Shot struct {
+	Body      bool        `json:"body,omitempty"`
 	Direction *[3]float32 `json:"direction,omitempty"`
 	Seq       int         `json:"seq"`
 	Actor     int         `json:"actor"`
@@ -128,9 +130,6 @@ func (g *Room) join(name string, bot bool) (*Player, string) {
 	}
 	g.serial++
 	p := &Player{ID: g.serial, Name: name, Bot: bot, Alive: true, Connected: true}
-	if g.Mode == madnessMode {
-		p.Cash = 2000
-	}
 	g.Players = append(g.Players, p)
 	if g.Host == -1 && !bot {
 		g.Host = p.ID
@@ -207,7 +206,7 @@ func (g *Room) spin(id, revision int) string {
 	g.SpinActor = id
 	return ""
 }
-func (g *Room) move(id, target, revision int, spin bool) string {
+func (g *Room) move(id, target, revision int, spin, body bool) string {
 	if g.Phase != "match" || revision != g.Revision || id != g.Turn {
 		return "Ход уже изменился"
 	}
@@ -223,9 +222,9 @@ func (g *Room) move(id, target, revision int, spin bool) string {
 	}
 	charge, hit := g.device.Magazine.Activate(g.rng, spin)
 	g.Revision++
-	g.Shot = &Shot{Seq: g.Revision, Actor: id, Target: target, Spin: spin, Hit: hit, Seed: int(g.rng.Int31n(1 << 30)), Effect: charge.Effect}
+	g.Shot = &Shot{Body: body && target != id && p != nil, Seq: g.Revision, Actor: id, Target: target, Spin: spin, Hit: hit, Seed: int(g.rng.Int31n(1 << 30)), Effect: charge.Effect}
 	if g.Mode == madnessMode && id == target {
-		p.Cash += 100
+		p.Cash += 300
 	}
 	if hit && bomb {
 		g.Shot.Effect = "explosion"
@@ -244,7 +243,13 @@ func (g *Room) move(id, target, revision int, spin bool) string {
 	} else if hit && p.Helmet {
 		p.Helmet = false
 		g.Shot.Effect = "helmet"
+	} else if hit && body && target != id && !p.Wounded {
+		p.Wounded = true
+		g.Shot.Effect = "wound"
 	} else if hit {
+		if body && target != id {
+			g.Shot.Effect = "bodyKill"
+		}
 		g.eliminate(p, id)
 	}
 	g.settle(id, hit || target != id)
@@ -267,11 +272,11 @@ func (g *Room) move(id, target, revision int, spin bool) string {
 	}
 	return ""
 }
-func (g *Room) aimedMove(id, target, revision, seenLean int, spin bool) string {
+func (g *Room) aimedMove(id, target, revision, seenLean int, spin, body bool) string {
 	for _, modify := range modes[g.Mode].modifiers {
 		target = modify(g, id, target, seenLean)
 	}
-	return g.move(id, target, revision, spin)
+	return g.move(id, target, revision, spin, body)
 }
 func (g *Room) botTurn() {
 	p := g.byID(g.Turn)
@@ -306,7 +311,7 @@ func (g *Room) botTurn() {
 			seenLean = 0
 		}
 	}
-	g.aimedMove(p.ID, target, g.Revision, seenLean, g.rng.Intn(2) == 0)
+	g.aimedMove(p.ID, target, g.Revision, seenLean, g.rng.Intn(2) == 0, target != p.ID && g.rng.Intn(3) != 0)
 }
 func (g *Room) returnLobby(id int) string {
 	if g.Phase != "end" || id != g.Host {
@@ -315,6 +320,7 @@ func (g *Room) returnLobby(id int) string {
 	seats := g.Players[:0]
 	for _, p := range g.Players {
 		if p.Connected {
+			p.Wounded = false
 			p.Alive = true
 			p.Lean = 0
 			seats = append(seats, p)

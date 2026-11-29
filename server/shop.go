@@ -111,7 +111,7 @@ func (g *Room) eliminate(p *Player, killer int) {
 	if g.Mode == madnessMode {
 		p.Cash = max(0, p.Cash-2000)
 		if actor := g.byID(killer); actor != nil && actor != p {
-			actor.Cash += 300
+			actor.Cash += 500
 		}
 	}
 }
@@ -134,7 +134,7 @@ func (g *Room) explode(killer int) {
 		g.eliminate(p, 0)
 	}
 	if actor != nil {
-		actor.Cash += 300 * kills
+		actor.Cash += 500 * kills
 	}
 	g.finish(-1)
 }
@@ -245,8 +245,7 @@ func (g *Room) buy(id, revision int, item, name string) string {
 		if add && r.remaining() == len(r.slots) || !add && r.remaining() <= 1 {
 			return "Достигнут предел патронов"
 		}
-		for k := range r.slots {
-			i := (k + r.cursor) % len(r.slots)
+		for _, i := range g.rng.Perm(len(r.slots)) {
 			if add && r.slots[i] == nil {
 				r.slots[i] = &g.device.Load
 				break

@@ -16,7 +16,7 @@ namespace Carousel
     public class Seat
     {
         public int id, lean, cash, loaves;
-        public bool helmet, night, blind, sick;
+        public bool helmet, night, blind, sick, wounded;
         public string name;
         public bool bot, alive, connected;
     }
@@ -26,7 +26,7 @@ namespace Carousel
     {
         public float[] direction;
         public int seq, actor, target, seed;
-        public bool spin, hit;
+        public bool spin, hit, body;
         public string effect;
     }
 
@@ -63,7 +63,7 @@ namespace Carousel
         public string type, name, mode;
         public float[] direction;
         public int protocol = 1, target, revision, lean;
-        public bool spin;
+        public bool spin, body;
     }
 
     // One link owns one connection and, for practice/LAN hosting, one child process.

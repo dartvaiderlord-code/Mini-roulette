@@ -49,24 +49,24 @@ func TestRulesSpectatorAndRematch(t *testing.T) {
 	g.device.Magazine = &Ring{slots: []*Charge{nil, nil, {Effect: "burst"}}}
 	a, b, c := g.Players[0].ID, g.Players[1].ID, g.Players[2].ID
 	g.Turn = a // Exercise a full clockwise sequence from seat one.
-	if e := g.move(a, a, g.Revision, false); e != "" || g.Turn != a {
+	if e := g.move(a, a, g.Revision, false, false); e != "" || g.Turn != a {
 		t.Fatal("self blank", e)
 	}
-	if e := g.move(a, c, g.Revision, false); e != "" || g.Turn != b {
+	if e := g.move(a, c, g.Revision, false, false); e != "" || g.Turn != b {
 		t.Fatal("other blank", e)
 	}
 	before := g.Revision
-	if g.move(b, c, before-1, false) == "" || g.move(a, b, before, false) == "" || g.move(b, -8, before, false) == "" || g.Revision != before {
+	if g.move(b, c, before-1, false, false) == "" || g.move(a, b, before, false, false) == "" || g.move(b, -8, before, false, false) == "" || g.Revision != before {
 		t.Fatal("invalid move mutated state")
 	}
-	if e := g.move(b, c, g.Revision, false); e != "" || g.Turn != a || g.Round != 2 || g.byID(c).Alive || !g.Shot.Hit {
+	if e := g.move(b, c, g.Revision, false, false); e != "" || g.Turn != a || g.Round != 2 || g.byID(c).Alive || !g.Shot.Hit {
 		t.Fatal("hit", e, g.State)
 	}
-	if g.move(c, a, g.Revision, false) == "" || g.move(g.Turn, c, g.Revision, false) == "" {
+	if g.move(c, a, g.Revision, false, false) == "" || g.move(g.Turn, c, g.Revision, false, false) == "" {
 		t.Fatal("spectator involved in move")
 	}
 	g.device.Magazine = &Ring{slots: []*Charge{{Effect: "burst"}}}
-	if e := g.move(g.Turn, a, g.Revision, false); e != "" || g.Phase != "end" || g.Winner != b {
+	if e := g.move(g.Turn, a, g.Revision, false, false); e != "" || g.Phase != "end" || g.Winner != b {
 		t.Fatal("finish", e)
 	}
 	if g.returnLobby(-1) == "" || g.returnLobby(g.Host) != "" || g.start(g.Host) != "" || g.survivors() != 3 || g.Round != 1 {
@@ -143,7 +143,7 @@ func TestSpinCommandPreservesTurnAndCharge(t *testing.T) {
 			hits++
 		}
 	}
-	if hits != 1 || g.move(actor, actor, initial, false) == "" || g.move(actor, actor, g.Revision, false) != "" {
+	if hits != 1 || g.move(actor, actor, initial, false, false) == "" || g.move(actor, actor, g.Revision, false, false) != "" {
 		t.Fatal("unexpected state after independent spin")
 	}
 }
@@ -159,19 +159,19 @@ func TestShootingSpeakerConsumesSlotAndRepairsForRematch(t *testing.T) {
 	if a == b {
 		b = g.Players[1].ID
 	}
-	if e := g.move(a, speakerTarget, g.Revision, false); e != "" || g.Radio.Broken || g.Turn != b || g.Shot.Hit {
+	if e := g.move(a, speakerTarget, g.Revision, false, false); e != "" || g.Radio.Broken || g.Turn != b || g.Shot.Hit {
 		t.Fatal(e, g.State)
 	}
-	if e := g.move(b, speakerTarget, g.Revision, false); e != "" || !g.Radio.Broken || g.Turn != a || g.Shot.Effect != "speaker" || g.Round != 1 || g.survivors() != 2 {
+	if e := g.move(b, speakerTarget, g.Revision, false, false); e != "" || !g.Radio.Broken || g.Turn != a || g.Shot.Effect != "speaker" || g.Round != 1 || g.survivors() != 2 {
 		t.Fatal(e, g.State)
 	}
 	before := g.Revision
-	if e := g.move(a, speakerTarget, before, false); e == "" || g.Revision != before {
+	if e := g.move(a, speakerTarget, before, false, false); e == "" || g.Revision != before {
 		t.Fatal("accepted a broken target")
 	}
 	clear(r.slots)
 	r.slots[r.cursor] = &charge
-	if e := g.move(a, b, g.Revision, false); e != "" || g.Phase != "end" {
+	if e := g.move(a, b, g.Revision, false, false); e != "" || g.Phase != "end" {
 		t.Fatal(e)
 	}
 	if e := g.returnLobby(g.Host); e != "" || g.Radio.Broken {
@@ -260,7 +260,7 @@ func TestSessionSeatingAndClockwiseTurns(t *testing.T) {
 				}
 				want := next(i, target)
 				g.device.Magazine = &Ring{slots: []*Charge{{Effect: "burst"}}}
-				if e := g.move(actor, target, g.Revision, false); e != "" {
+				if e := g.move(actor, target, g.Revision, false, false); e != "" {
 					t.Fatal(e)
 				}
 				if g.Phase == "match" && g.Turn != want {
@@ -287,13 +287,13 @@ func TestLampAndMissDoNotEliminatePlayers(t *testing.T) {
 	g := match(t, 3)
 	a := g.Turn
 	g.device.Magazine = &Ring{slots: []*Charge{nil, {Effect: "burst"}}}
-	if e := g.move(a, lampTarget, g.Revision, false); e != "" || g.LightsOut || g.Turn == a {
+	if e := g.move(a, lampTarget, g.Revision, false, false); e != "" || g.LightsOut || g.Turn == a {
 		t.Fatal("blank at fixture", e)
 	}
 	for _, target := range []int{lampTarget, missTarget} {
 		g.device.Magazine = &Ring{slots: []*Charge{{Effect: "burst"}}}
 		actor := g.Turn
-		if e := g.move(actor, target, g.Revision, false); e != "" || !g.LightsOut || !g.Shot.Hit || g.Turn == actor || g.survivors() != 3 || g.Round != 1 {
+		if e := g.move(actor, target, g.Revision, false, false); e != "" || !g.LightsOut || !g.Shot.Hit || g.Turn == actor || g.survivors() != 3 || g.Round != 1 {
 			t.Fatal("loaded shot", e, g.State)
 		}
 		if g.device.Magazine.(*Ring).slots[0] == nil {
@@ -301,7 +301,7 @@ func TestLampAndMissDoNotEliminatePlayers(t *testing.T) {
 		}
 	}
 	for g.Phase == "match" {
-		g.move(g.Turn, g.Turn, g.Revision, false)
+		g.move(g.Turn, g.Turn, g.Revision, false, false)
 	}
 	if e := g.returnLobby(g.Host); e != "" || g.LightsOut {
 		t.Fatal("rematch in darkness", e)
@@ -323,14 +323,73 @@ func TestMadnessDodge(t *testing.T) {
 		t.Fatal("invalid pose or turn revision")
 	}
 	g.device.Magazine = &Ring{slots: []*Charge{{Effect: "burst"}}}
-	if e := g.aimedMove(a, b, rev, 0, false); e != "" || !g.byID(b).Alive || g.Shot.Target != missTarget {
+	if e := g.aimedMove(a, b, rev, 0, false, false); e != "" || !g.byID(b).Alive || g.Shot.Target != missTarget {
 		t.Fatal("stale aim didn't miss", e)
 	}
 	g.Turn = a
-	if e := g.aimedMove(a, b, g.Revision, -1, false); e != "" || g.byID(b).Alive {
+	if e := g.aimedMove(a, b, g.Revision, -1, false, false); e != "" || g.byID(b).Alive {
 		t.Fatal("aim on displaced player", e)
 	}
 	if g.setLean(b, 0) == "" {
 		t.Fatal("eliminated player changed pose")
+	}
+}
+
+func TestBodyDamageAcrossTurns(t *testing.T) {
+	for _, mode := range []string{classicMode, madnessMode} {
+		g := match(t, 3)
+		g.Mode = mode
+		a, b := g.Players[0], g.Players[1]
+		g.Turn = a.ID
+		g.fillRing(6)
+		if err := g.move(a.ID, b.ID, g.Revision, false, true); err != "" || !b.Alive || !b.Wounded || g.Shot.Effect != "wound" || g.Turn != b.ID || a.Cash != 0 {
+			t.Fatal("first body hit", err)
+		}
+		c := g.Players[2]
+		g.move(b.ID, 0, g.Revision, false, false)
+		if err := g.move(c.ID, b.ID, g.Revision, false, true); err != "" || b.Alive || g.Shot.Effect != "bodyKill" {
+			t.Fatal("second body hit", err)
+		}
+		if mode == madnessMode && c.Cash != 500 {
+			t.Fatal("kill credit", c.Cash)
+		}
+		g.finish(c.ID)
+		g.returnLobby(g.Host)
+		if b.Wounded {
+			t.Fatal("wound persisted into rematch")
+		}
+	}
+}
+
+func TestRandomAmmoSlot(t *testing.T) {
+	g := match(t, 2)
+	g.Mode = madnessMode
+	r := g.device.Magazine.(*Ring)
+	actor := g.byID(g.Turn)
+	added, removed := map[int]bool{}, map[int]bool{}
+	for i := 0; i < 100; i++ {
+		actor.Cash = 1000
+		clear(r.slots)
+		r.slots[0] = &g.device.Load
+		if e := g.buy(actor.ID, g.Revision, "add", ""); e != "" {
+			t.Fatal(e)
+		}
+		for j := 1; j < len(r.slots); j++ {
+			if r.slots[j] != nil {
+				added[j] = true
+			}
+		}
+		g.fillRing(6)
+		if e := g.buy(actor.ID, g.Revision, "remove", ""); e != "" {
+			t.Fatal(e)
+		}
+		for j, c := range r.slots {
+			if c == nil {
+				removed[j] = true
+			}
+		}
+	}
+	if len(added) != 5 || len(removed) != 6 {
+		t.Fatal(added, removed)
 	}
 }

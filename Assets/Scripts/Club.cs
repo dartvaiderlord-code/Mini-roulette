@@ -173,6 +173,7 @@ namespace Carousel
                     string destination = s.shot.target == Stage.LampTarget ? "люстра" : s.shot.target == Stage.SpeakerTarget ? "колонка" : victim?.name ?? "мимо";
                     string result = !s.shot.hit ? "  •  пусто" : s.shot.target == 0 ? "" : "  •  попадание";
                     lastMove = (actor?.name ?? "Игрок") + " → " + destination + result;
+                    if (s.shot.effect == "wound") lastMove = destination + " · ранение";
                     if (s.shot.effect == "book") lastMove = "Запись в тетради · " + destination;
                     if (s.shot.effect == "timeout" || s.shot.effect == "explosion") lastMove = "Бомба взорвалась";
                 }
@@ -236,6 +237,7 @@ namespace Carousel
             {
                 type = type, target = target, spin = spin, revision = table.revision,
                 lean = table.Find(target)?.lean ?? 0,
+                body = target > 0 && target != me && stage.AimedBody,
                 direction = type == "move" ? new[] { forward.x, forward.y, forward.z } : null
             });
         }

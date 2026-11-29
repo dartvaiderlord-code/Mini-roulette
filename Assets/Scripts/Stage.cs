@@ -55,6 +55,7 @@ namespace Carousel
         AudioClip pop, click, whirr, fracture, spill, scatter;
         float spillAt = -1, scatterAt;
         int active, focus, propTarget, propActor;
+        bool propBody;
         Impact queued;
         float resolveAt;
         Vector3 cameraBase, gaze, lastDirection;
@@ -287,6 +288,7 @@ namespace Carousel
                 queued = shot;
                 propActor = shot.actor;
                 propTarget = shot.target;
+                propBody = shot.body;
                 lastDirection = shot.direction?.Length == 3 ? V(shot.direction[0], shot.direction[1], shot.direction[2]) : Vector3.zero;
                 resolveAt = Time.time + (shot.spin ? .38f : .18f);
                 step = resolveAt + .34f;
@@ -334,6 +336,13 @@ namespace Carousel
             speaker.PlayOneShot(shot.hit ? pop : click, shot.hit ? .8f : .6f);
             if (shot.hit) { recoil = 1; Flash = 1; flashUntil = Time.time + .1f; }
             if (shot.hit && shot.target == SpeakerTarget) speaker.PlayOneShot(scatter, .56f);
+            if ((shot.effect == "wound" || shot.effect == "bodyKill") && cast.TryGetValue(shot.target, out var wounded))
+            {
+                wounded.Splash(wounded.Torso.position + Vector3.up * .83f + wounded.Root.forward * .35f, true, new System.Random(shot.seed));
+                speaker.PlayOneShot(fracture, .44f);
+                Pulse = .6f;
+                if (shot.effect == "bodyKill") wounded.Drop(true, new System.Random(shot.seed), burst, true);
+            }
             if (shot.hit && shot.effect == "burst" && cast.TryGetValue(shot.target, out var target))
             {
                 var spray = new System.Random(shot.seed ^ 0x16a7);
@@ -420,7 +429,7 @@ namespace Carousel
             if (Time.time < step && propTarget == 0 && lastDirection.sqrMagnitude > .01f)
                 dir = lastDirection;
             if (Time.time < step && cast.TryGetValue(propTarget, out var target))
-                dir = target.Head.position - pos;
+                dir = (propBody ? target.Torso.position + Vector3.up * .8f : target.Head.position) - pos;
             if (Time.time < step && propTarget == BombTarget) dir = BombBase - pos;
             if (Time.time < step && propTarget == LampTarget) dir = lampMount - Vector3.up - pos;
             if (Time.time < step && propTarget == SpeakerTarget) dir = cabinet.position + Vector3.up * 1.35f - pos;

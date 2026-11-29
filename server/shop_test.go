@@ -24,8 +24,8 @@ func TestShopAndRoundRules(t *testing.T) {
 	}
 	g.Turn = a.ID
 	g.fillRing(6)
-	g.move(a.ID, a.ID, g.Revision, false)
-	if a.Helmet || !a.Alive || a.Cash != 15100 || g.Turn != c.ID {
+	g.move(a.ID, a.ID, g.Revision, false, false)
+	if a.Helmet || !a.Alive || a.Cash != 15300 || g.Turn != c.ID {
 		t.Fatal("protected shot", g.State)
 	}
 	g.fillRing(1)
@@ -47,12 +47,12 @@ func TestShopAndRoundRules(t *testing.T) {
 	}
 	buy(a, "all", "")
 	for i := 5; i > 0; i-- {
-		if e := g.move(g.Turn, 0, g.Revision, false); e != "" || r.remaining() != i {
+		if e := g.move(g.Turn, 0, g.Revision, false, false); e != "" || r.remaining() != i {
 			t.Fatal("fixed ring", i, e)
 		}
 	}
 	g.applyGlobal("self")
-	if r.remaining() != 5 || g.move(g.Turn, 0, g.Revision, false) == "" {
+	if r.remaining() != 5 || g.move(g.Turn, 0, g.Revision, false, false) == "" {
 		t.Fatal("self only")
 	}
 	g.setLean(b.ID, 1)
@@ -97,11 +97,11 @@ func TestShopBomb(t *testing.T) {
 			}
 		} else {
 			g.fillRing(6)
-			if e := g.move(buyer.ID, bombTarget, g.Revision, false); e != "" {
+			if e := g.move(buyer.ID, bombTarget, g.Revision, false, false); e != "" {
 				t.Fatal(e)
 			}
 		}
-		if g.survivors() != 0 || g.Winner != -1 || g.Phase != "end" || buyer.Cash != 2900 {
+		if g.survivors() != 0 || g.Winner != -1 || g.Phase != "end" || buyer.Cash != 3300 {
 			t.Fatal("explosion", g.State, buyer.Cash)
 		}
 	}

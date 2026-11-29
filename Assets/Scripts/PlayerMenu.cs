@@ -265,6 +265,7 @@ namespace Carousel
             Fill(22, 20, 300, 64, Dark);
             Label(36, 25, 266, 22, "КАРУСЕЛЬ  /  РАУНД " + table.round, 15, Gold, true);
             Label(36, 48, 270, 27, own ? "Ваш ход" : "Ход соперника", 20, Paper, true);
+            if (table.Find(me).wounded) Label(36,118,300,26,"Ранение корпуса · 1 / 2",17,Paper,true);
             float cx = width / 2, cy = height / 2;
             int color = !stage.Hidden && target != 0 && own ? Gold : Paper;
             Fill(cx - 9, cy - 1, 5, 2, color);

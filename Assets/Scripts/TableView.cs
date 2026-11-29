@@ -55,10 +55,12 @@ namespace Carousel
             Eye.fieldOfView = FieldOfView;
         }
 
+        public bool AimedBody { get; private set; }
         public int AimedSeat()
         {
             Vector3 ray = Eye.transform.forward, eye = Eye.transform.position;
             int target = 0;
+            AimedBody = false;
             float nearest = float.PositiveInfinity;
             if (ray.y < -.00001f)
             {
@@ -69,11 +71,12 @@ namespace Carousel
             foreach (var entry in cast)
             {
                 if (entry.Key == viewSeat || entry.Value.Fallen) continue;
-                float hit = entry.Value.AimDistance(eye, ray, nearest);
+                float hit = entry.Value.AimDistance(eye, ray, nearest, out bool body);
                 if (hit < nearest)
                 {
                     nearest = hit;
                     target = entry.Key;
+                    AimedBody = body;
                 }
             }
             if (bomb.gameObject.activeSelf)
