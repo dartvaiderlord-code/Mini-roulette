@@ -22,14 +22,7 @@ namespace Carousel
             }
         }
 
-        public static bool FullscreenPressed()
-        {
-#if CAROUSEL_PORTABLE
-            return R.Raylib.IsKeyPressed(R.KeyboardKey.F11);
-#else
-            return Input.GetKeyDown(KeyCode.F11);
-#endif
-        }
+        public const int F11 = 300;
 
         public static void Capture(bool value)
         {
@@ -49,12 +42,12 @@ namespace Carousel
                 var button=(R.MouseButton)(code-1);
                 return held?R.Raylib.IsMouseButtonDown(button):R.Raylib.IsMouseButtonPressed(button);
             }
-            var key=code==Escape?R.KeyboardKey.Escape:(R.KeyboardKey)code;
+            var key=code==Escape?R.KeyboardKey.Escape:code==F11?R.KeyboardKey.F11:(R.KeyboardKey)code;
             return held?R.Raylib.IsKeyDown(key):R.Raylib.IsKeyPressed(key);
 #else
             if (code >= 1 && code <= 3)
                 return held ? Input.GetMouseButton(code - 1) : Input.GetMouseButtonDown(code - 1);
-            KeyCode key = (KeyCode)(code >= 'A' && code <= 'Z' ? code + 32 : code);
+            KeyCode key = code == F11 ? KeyCode.F11 : (KeyCode)(code >= 'A' && code <= 'Z' ? code + 32 : code);
             return held ? Input.GetKey(key) : Input.GetKeyDown(key);
 #endif
         }
@@ -74,6 +67,8 @@ namespace Carousel
             for (int i = 1; i <= 3; i++)
                 if (Key(i))
                     return i;
+            if (Key(Escape)) return Escape;
+            if (Key(F11)) return F11;
             if (Key(32))
                 return 32;
             for (int i = '0'; i <= 'Z'; i++)
@@ -86,6 +81,8 @@ namespace Carousel
         {
             switch (code)
             {
+                case Escape: return "Esc";
+                case F11: return "F11";
                 case 1:
                     return "ЛКМ";
                 case 2:

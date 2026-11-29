@@ -52,6 +52,9 @@ namespace Carousel
         float recoil;
         Burst burst;
         AudioSource speaker, liquid;
+        public void PurchaseSound() => speaker.PlayOneShot(purchase,.85f);
+        public void VictorySound() => speaker.PlayOneShot(victory,.9f);
+        AudioClip helmetHit, purchase, victory;
         AudioClip pop, click, whirr, fracture, spill, scatter;
         float spillAt = -1, scatterAt;
         int active, focus, propTarget, propActor;
@@ -76,6 +79,9 @@ namespace Carousel
             speaker.spatialBlend = 0;
             liquid = Group(cam, "Жидкость", Vector3.zero).gameObject.AddComponent<AudioSource>();
 
+            helmetHit = Sound("HelmetHit");
+            purchase = Sound("Purchase");
+            victory = Sound("LoafVictory");
             pop = Sound("Report");
             click = Sound("Click");
             whirr = Sound("Ratchet");
@@ -335,6 +341,7 @@ namespace Carousel
             if (shot.effect == "lamp") SetBlackout(true);
             speaker.PlayOneShot(shot.hit ? pop : click, shot.hit ? .8f : .6f);
             if (shot.hit) { recoil = 1; Flash = 1; flashUntil = Time.time + .1f; }
+            if (shot.hit && shot.effect == "helmet") speaker.PlayOneShot(helmetHit,.77f);
             if (shot.hit && shot.target == SpeakerTarget) speaker.PlayOneShot(scatter, .56f);
             if ((shot.effect == "wound" || shot.effect == "bodyKill") && cast.TryGetValue(shot.target, out var wounded))
             {

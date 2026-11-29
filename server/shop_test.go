@@ -113,7 +113,7 @@ func TestRoomChancePurchase(t *testing.T) {
 	p, q := g.Players[0], g.Players[1]
 	p.Cash = 2500
 	q.Cash = 5000
-	if g.globalChance() != 10 || g.buy(p.ID, g.Revision, "chaos", "") != "" || g.globalChance() != 15 || p.Cash != 0 {
+	if g.globalChance() != 10 || g.buy(p.ID, g.Revision, "chaos", "") != "" || g.globalChance() != 50 || p.Cash != 0 {
 		t.Fatal("boost purchase")
 	}
 	if g.buy(q.ID, g.Revision, "chaos", "") == "" || q.Cash != 5000 {
@@ -127,5 +127,33 @@ func TestRoomChancePurchase(t *testing.T) {
 	g.returnLobby(g.Host)
 	if g.globalChance() != 10 {
 		t.Fatal("boost carried to rematch")
+	}
+}
+
+func TestSnowballAndMilk(t *testing.T) {
+	g := match(t, 2)
+	g.Mode = madnessMode
+	buyer, target := g.Players[0], g.Players[1]
+	buyer.Cash = 2500
+	target.Cash = 1500
+	if err := g.setLean(target.ID, 1); err != "" {
+		t.Fatal(err)
+	}
+	if err := g.buy(buyer.ID, g.Revision, "snow", ""); err != "" || !target.Frozen || target.Lean != 0 || buyer.Cash != 1600 || buyer.Purchases != 1 {
+		t.Fatal("snowball", err)
+	}
+	if g.setLean(target.ID, -1) == "" || g.setLean(buyer.ID, 1) != "" {
+		t.Fatal("personal freeze")
+	}
+	if g.buy(buyer.ID, g.Revision, "snow", "") == "" || buyer.Cash != 1600 || buyer.Purchases != 1 {
+		t.Fatal("duplicate purchase")
+	}
+	if g.buy(target.ID, g.Revision, "milk", "") != "" || target.Frozen || g.setLean(target.ID, -1) != "" {
+		t.Fatal("milk")
+	}
+	g.buy(buyer.ID, g.Revision, "snow", "")
+	g.beginRound()
+	if target.Frozen {
+		t.Fatal("freeze survived end of round")
 	}
 }

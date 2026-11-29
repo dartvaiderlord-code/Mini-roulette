@@ -51,7 +51,7 @@ namespace Carousel
             yaw = (yaw + horizontal) % 360;
             pitch = Math.Max(-76, Math.Min(76, pitch + vertical));
             Eye.transform.position = player.Head.position + Vector3.up * .045f;
-            Eye.transform.rotation = Quaternion.Euler(pitch + (Sick ? 2.7f * Mathf.Sin(Time.time * 1.9f) : 0), yaw + (Sick ? 4 * Mathf.Sin(Time.time * 1.4f) : 0), player.Roll);
+            Eye.transform.rotation = Quaternion.Euler(pitch + (Sick ? 15f * Mathf.Sin(Time.time * 2.2f) : 0), yaw + (Sick ? 22 * Mathf.Sin(Time.time * 1.65f) : 0), player.Roll + (Sick ? 10 * Mathf.Sin(Time.time * 2.55f) : 0));
             Eye.fieldOfView = FieldOfView;
         }
 

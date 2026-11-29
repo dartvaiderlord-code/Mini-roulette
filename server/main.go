@@ -238,7 +238,7 @@ func main() {
 				if modes[t.game.Mode].allowLean && t.game.Global != "freeze" && t.game.Phase == "match" && now.After(nextPose) {
 					changed := false
 					for _, p := range t.game.Players {
-						if p.Bot && p.Alive {
+						if p.Bot && p.Alive && !p.Frozen {
 							d := t.game.rng.Intn(3) - 1
 							if d != p.Lean {
 								t.game.setLean(p.ID, d)

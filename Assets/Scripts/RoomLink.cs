@@ -15,8 +15,8 @@ namespace Carousel
     [Serializable]
     public class Seat
     {
-        public int id, lean, cash, loaves;
-        public bool helmet, night, blind, sick, wounded;
+        public int id, lean, cash, loaves, purchases;
+        public bool helmet, night, blind, sick, frozen, wounded;
         public string name;
         public bool bot, alive, connected;
     }

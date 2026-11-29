@@ -7,16 +7,18 @@ import (
 
 const bombTarget = -13
 
-var prices = map[string]int{"night": 2000, "helmet": 2000, "reverse": 1000, "vodka": 1000, "coolant": 1500, "milk": 1500, "book": 4750, "bomb": 1700, "add": 500, "remove": 500, "all": 2000, "loaf": 5000, "chaos": 2500}
+var prices = map[string]int{"night": 2000, "helmet": 2000, "reverse": 1000, "vodka": 1000, "coolant": 1500, "milk": 1500, "book": 4750, "bomb": 1700, "snow": 900, "add": 700, "remove": 500, "all": 2000, "loaf": 5000, "chaos": 2500}
 var globals = []string{"blind", "sick", "bomb", "zero", "grant", "all", "self", "freeze"}
 
 type Wallet struct {
-	Cash   int  `json:"cash"`
-	Helmet bool `json:"helmet"`
-	Night  bool `json:"night"`
-	Blind  bool `json:"blind"`
-	Sick   bool `json:"sick"`
-	Loaves int  `json:"loaves"`
+	Frozen    bool `json:"frozen"`
+	Purchases int  `json:"purchases"`
+	Cash      int  `json:"cash"`
+	Helmet    bool `json:"helmet"`
+	Night     bool `json:"night"`
+	Blind     bool `json:"blind"`
+	Sick      bool `json:"sick"`
+	Loaves    int  `json:"loaves"`
 }
 type RoundRules struct {
 	Boosted   bool   `json:"boosted"`
@@ -50,6 +52,7 @@ func (g *Room) beginRound() {
 	g.Global = ""
 	g.FixedRing = false
 	for _, p := range g.Players {
+		p.Frozen = false
 		p.Blind = false
 		p.Sick = false
 	}
@@ -59,7 +62,7 @@ func (g *Room) beginRound() {
 }
 func (g *Room) globalChance() int {
 	if g.Boosted {
-		return 15
+		return 50
 	}
 	return 10
 }
@@ -182,10 +185,10 @@ func (g *Room) buy(id, revision int, item, name string) string {
 		p.Night = true
 	case "reverse":
 		g.Reverse = !g.Reverse
-	case "vodka", "coolant":
+	case "vodka", "coolant", "snow":
 		candidates := others[:0]
 		for _, q := range others {
-			if item == "vodka" && !q.Sick || item == "coolant" && !q.Blind {
+			if item == "vodka" && !q.Sick || item == "coolant" && !q.Blind || item == "snow" && !q.Frozen && g.Global != "freeze" {
 				candidates = append(candidates, q)
 			}
 		}
@@ -195,14 +198,18 @@ func (g *Room) buy(id, revision int, item, name string) string {
 		q := candidates[g.rng.Intn(len(candidates))]
 		if item == "vodka" {
 			q.Sick = true
+		} else if item == "snow" {
+			q.Frozen = true
+			q.Lean = 0
 		} else {
 			q.Blind = true
 		}
 	case "milk":
-		if !p.Sick && !p.Blind {
+		if !p.Sick && !p.Blind && !p.Frozen {
 			return "Вы здоровы"
 		}
 		p.Sick = false
+		p.Frozen = false
 		p.Blind = false
 	case "bomb":
 		if g.BombEnd != 0 {
@@ -256,6 +263,7 @@ func (g *Room) buy(id, revision int, item, name string) string {
 			}
 		}
 	}
+	p.Purchases++
 	p.Cash -= price
 	if advanceRound {
 		g.Round++

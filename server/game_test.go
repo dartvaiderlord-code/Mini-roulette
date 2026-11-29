@@ -368,7 +368,7 @@ func TestRandomAmmoSlot(t *testing.T) {
 	actor := g.byID(g.Turn)
 	added, removed := map[int]bool{}, map[int]bool{}
 	for i := 0; i < 100; i++ {
-		actor.Cash = 1000
+		actor.Cash = 1200
 		clear(r.slots)
 		r.slots[0] = &g.device.Load
 		if e := g.buy(actor.ID, g.Revision, "add", ""); e != "" {

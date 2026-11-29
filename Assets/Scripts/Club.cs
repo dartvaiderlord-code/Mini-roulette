@@ -186,6 +186,12 @@ namespace Carousel
 
                 if (table == null || table.revision != s.revision) pending = false;
                 me = e.me;
+                if (table != null)
+                {
+                    if (s.Find(me).purchases > table.Find(me).purchases) stage.PurchaseSound();
+                    if (s.phase == "end" && s.winner > 0 && s.Find(s.winner).loaves > (table.Find(s.winner)?.loaves ?? 0))
+                        stage.VictorySound();
+                }
                 table = s;
                 var local = s.Find(me);
                 if (local.loaves > seenLoaves)
@@ -340,10 +346,14 @@ namespace Carousel
             height = Screen.height / scale;
             if (stage.Blackout && stage.Night && !stage.Hidden)
                 RectFill(0,0,width,height,new Color(.03f,.66f,.09f,.53f));
+            if (LiveView && (table.global == "freeze" || table.Find(me).frozen) && !stage.Hidden)
+                DrawShopImage("frost",0,0,width,height);
             if (shop)
                 ShopUI();
             else if (options && radioPanel)
                 RadioUI();
+            else if (options && controlsPanel)
+                ControlsUI();
             else if (options)
                 OptionsUI();
             else if (table == null)
@@ -390,7 +400,7 @@ namespace Carousel
                 if (Button(x, y + 55, 320, 46, "Классика")) StartMode("classic");
                 Label(x, y + 105, 320, 32, "Обычные правила за столом.", 17);
                 if (Button(x, y + 164, 320, 46, "Безумие", Vermilion)) StartMode("madness");
-                Label(x, y + 215, 320, 32, "Удерживайте Q / E для наклона.", 17);
+                Label(x, y + 215, 320, 32, "Наклоны · " + PlayControls.Name(keys[3]) + " / " + PlayControls.Name(keys[4]), 17);
                 if (Button(x, y + 346, 130, 31, "Назад", Muted)) chooseMode = false;
                 return;
             }

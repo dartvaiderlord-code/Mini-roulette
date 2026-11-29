@@ -294,7 +294,7 @@ func (g *Room) botTurn() {
 		if !p.Helmet && p.Cash >= 2000 && g.rng.Intn(4) == 0 {
 			g.buy(p.ID, g.Revision, "helmet", "")
 		}
-		if (p.Sick || p.Blind) && p.Cash >= 1500 {
+		if (p.Sick || p.Blind || p.Frozen) && p.Cash >= 1500 {
 			g.buy(p.ID, g.Revision, "milk", "")
 		}
 		if g.Global == "self" {
@@ -304,7 +304,7 @@ func (g *Room) botTurn() {
 	seenLean := g.byID(target).Lean
 	if target != p.ID {
 		// Sometimes a bot tracks the old upright position or guesses wrong in the dark.
-		if (p.Blind || g.LightsOut && !p.Night || p.Sick) && g.rng.Intn(3) != 0 {
+		if p.Sick && g.rng.Intn(8) != 0 || (p.Blind || g.LightsOut && !p.Night) && g.rng.Intn(3) != 0 {
 			target = missTarget
 		}
 		if seenLean != 0 && g.rng.Intn(2) == 0 {
@@ -333,6 +333,7 @@ func (g *Room) returnLobby(id int) string {
 		p.Helmet = false
 		p.Blind = false
 		p.Sick = false
+		p.Frozen = false
 	}
 	g.Phase = "lobby"
 	g.repairRadio()

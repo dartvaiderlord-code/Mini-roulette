@@ -9,17 +9,17 @@ namespace Carousel
         {
             1,
             'R',
-            'F'
+            'F', 'Q', 'E', 'B', PlayControls.Escape, PlayControls.F11
         };
         readonly string[] actions =
         {
             "Спуск",
             "Прокрутка",
-            "Прицелиться в себя"
+            "Прицелиться в себя", "Наклон влево", "Наклон вправо", "Магазин", "Меню", "Полный экран"
         };
-        readonly int[] keys = new int[3];
+        readonly int[] keys = new int[8];
         int volume = 85, speakerVolume = 100, sensitivity = 100, fov = 72, binding = -1, spinSequence;
-        bool options, captured, selfAim;
+        bool controlsPanel, options, captured, selfAim;
         float allowInputAt;
         bool LiveView => table != null && table.phase == "match" && table.Find(me).alive;
 
@@ -41,7 +41,11 @@ namespace Carousel
             for (int i = 0; i < keys.Length; i++)
             {
                 int value = PlayerPrefs.GetInt("action" + i);
-                keys[i] = value == 0 ? defaults[i] : value;
+                int key = value == 0 ? defaults[i] : value;
+                // Older profiles could already use Q, E or B for another action.
+                if (Array.IndexOf(keys, key, 0, i) >= 0)
+                    key = Array.Find(defaults, k => Array.IndexOf(keys,k,0,i) < 0 && Array.IndexOf(defaults,k) <= i);
+                keys[i] = key;
             }
 
             int s = PlayerPrefs.GetInt("sensitivity"), f = PlayerPrefs.GetInt("fov");
@@ -85,6 +89,7 @@ namespace Carousel
         void Settings(bool open)
         {
             options = open;
+            controlsPanel = false;
             radioPanel = false;
             binding = -1;
             allowInputAt = Time.realtimeSinceStartup + .18f;
@@ -106,31 +111,9 @@ namespace Carousel
             stage.AimingAtSelf = false;
             PollLink();
             TickRadio();
-            if (PlayControls.FullscreenPressed()) ToggleFullscreen();
-            if (captured && !PlayControls.Focused)
-                Settings(true);
-            if (shop && PlayControls.Key(PlayControls.Escape))
+            if (options && binding >= 0)
             {
-                shop = false;
-                return;
-            }
-            if (LiveView && !options && table.mode == "madness" && PlayControls.Key('B') && (!shop || chosen != 6))
-            {
-                shop = !shop;
-                Grab(false);
-                allowInputAt = Time.realtimeSinceStartup + .2f;
-            }
-            if (PlayControls.Key(PlayControls.Escape))
-            {
-                if (binding >= 0)
-                    binding = -1;
-                else
-                    Settings(!options);
-                return;
-            }
-
-            if (options && binding >= 0 && Time.realtimeSinceStartup >= allowInputAt)
-            {
+                if (Time.realtimeSinceStartup < allowInputAt) return;
                 int code = PlayControls.NewBinding();
                 if (code != 0)
                 {
@@ -145,9 +128,33 @@ namespace Carousel
                 return;
             }
 
+            bool editingName = shop && Goods[chosen].id == "book";
+            if (!editingName && PlayControls.Key(keys[7]) && (captured || keys[7] > 3)) ToggleFullscreen();
+            if (captured && !PlayControls.Focused)
+                Settings(true);
+            if (shop && (PlayControls.Key(PlayControls.Escape) || keys[6]>3 && PlayControls.Key(keys[6]) && Goods[chosen].id!="book"))
+            {
+                shop = false;
+                return;
+            }
+            if (LiveView && !options && table.mode == "madness" && PlayControls.Key(keys[5]) && (!shop || Goods[chosen].id != "book" && keys[5]>3))
+            {
+                shop = !shop;
+                Grab(false);
+                allowInputAt = Time.realtimeSinceStartup + .2f;
+            }
+            bool menuKey = PlayControls.Key(keys[6]) && (captured || keys[6] > 3 && (options || keys[6] == PlayControls.Escape));
+            if (!shop && (menuKey || options && PlayControls.Key(PlayControls.Escape)))
+            {
+                if (controlsPanel) controlsPanel = false;
+                else
+                    Settings(!options);
+                return;
+            }
+
             bool play = LiveView && !shop && !options && PlayControls.Focused;
-            int lean = play && captured && table.mode == "madness" && table.global != "freeze"
-                ? (PlayControls.Key('E', true) ? 1 : 0) - (PlayControls.Key('Q', true) ? 1 : 0) : 0;
+            int lean = play && captured && table.mode == "madness" && table.global != "freeze" && !table.Find(me).frozen
+                ? (PlayControls.Key(keys[4], true) ? 1 : 0) - (PlayControls.Key(keys[3], true) ? 1 : 0) : 0;
             if (lean != sentLean)
             {
                 sentLean = lean;
@@ -189,13 +196,13 @@ namespace Carousel
                 Action("move");
         }
 
-        void OptionsUI()
+        void ControlsUI()
         {
-            float x = (width - 490) / 2, y = (height - 674) / 2;
-            Panel(x, y, 490, 674);
-            Fill(x + 2, y + 2, 486, 56, Sea);
-            Label(x + 22, y + 6, 442, 44, "Настройки", 25, Paper, true);
-            for (int i = 0; i < 3; i++)
+            float x=(width-490)/2, y=(height-494)/2;
+            Panel(x,y,490,494);
+            Fill(x+2,y+2,486,56,Sea);
+            Label(x+22,y+6,442,44,"Управление",25,Paper,true);
+            for (int i = 0; i < keys.Length; i++)
             {
                 float row = y + 75 + i * 43;
                 Label(x + 23, row, 260, 36, actions[i], 17);
@@ -206,18 +213,38 @@ namespace Carousel
                 }
             }
 
-            Stepper("Чувствительность", sensitivity + " %", y + 217, 10, 20, 250, ref sensitivity);
-            Stepper("Поле зрения", fov + "°", y + 264, 5, 50, 105, ref fov);
-            Stepper("Общая громкость", volume + " %", y + 311, 5, 0, 100, ref volume);
-            Stepper("Громкость колонки", speakerVolume + " %", y + 358, 5, 0, 100, ref speakerVolume);
-            Label(x + 23, y + 406, 230, 36, "Режим экрана · F11", 17);
-            if (Button(x + 251, y + 406, 216, 35, Screen.fullScreen ? "Полный экран" : "В окне"))
-                ToggleFullscreen();
-            Stepper("Лимит FPS", Rates[rateIndex] == 0 ? "Без лимита" : Rates[rateIndex].ToString(), y + 453, 1, 0, Rates.Length-1, ref rateIndex);
-            ToggleMild(x + 23, y + 502);
-            if (Button(x + 285, y + 502, 182, 31, "По умолчанию", Muted))
+            if (Button(x+23,y+428,210,42,"Назад",Muted))
             {
-                Array.Copy(defaults, keys, 3);
+                binding=-1;
+                controlsPanel=false;
+            }
+            if (Button(x+246,y+428,221,42,"По умолчанию",Sea))
+            {
+                Array.Copy(defaults,keys,keys.Length);
+                binding=-1;
+                SaveControls();
+            }
+        }
+
+        void OptionsUI()
+        {
+            float x = (width - 490) / 2, y = (height - 584) / 2;
+            Panel(x, y, 490, 584);
+            Fill(x + 2, y + 2, 486, 56, Sea);
+            Label(x + 22, y + 6, 442, 44, "Настройки", 25, Paper, true);
+            if (Button(x+23,y+72,444,40,"Управление")) controlsPanel=true;
+            Stepper("Чувствительность", sensitivity + " %", y + 127, 10, 20, 250, ref sensitivity);
+            Stepper("Поле зрения", fov + "°", y + 174, 5, 50, 105, ref fov);
+            Stepper("Общая громкость", volume + " %", y + 221, 5, 0, 100, ref volume);
+            Stepper("Громкость колонки", speakerVolume + " %", y + 268, 5, 0, 100, ref speakerVolume);
+            Label(x + 23, y + 316, 230, 36, "Режим экрана · " + PlayControls.Name(keys[7]), 17);
+            if (Button(x + 251, y + 316, 216, 35, Screen.fullScreen ? "Полный экран" : "В окне"))
+                ToggleFullscreen();
+            Stepper("Лимит FPS", Rates[rateIndex] == 0 ? "Без лимита" : Rates[rateIndex].ToString(), y + 363, 1, 0, Rates.Length-1, ref rateIndex);
+            ToggleMild(x + 23, y + 412);
+            if (Button(x + 285, y + 412, 182, 31, "По умолчанию", Muted))
+            {
+                Array.Copy(defaults, keys, keys.Length);
                 sensitivity = 100;
                 fov = 72;
                 volume = 85;
@@ -227,14 +254,14 @@ namespace Carousel
                 SaveControls();
             }
 
-            if (table?.radio != null && Button(x + 23, y + 552, 444, 36, "Колонка  ·  " + RadioModeName(table.radio.mode)))
+            if (table?.radio != null && Button(x + 23, y + 462, 444, 36, "Колонка  ·  " + RadioModeName(table.radio.mode)))
             {
                 radioPanel = true;
                 binding = -1;
             }
-            if (Button(x + 23, y + 612, 218, 44, table == null ? "Назад" : "Продолжить", Sea))
+            if (Button(x + 23, y + 522, 218, 44, table == null ? "Назад" : "Продолжить", Sea))
                 Settings(false);
-            if (table != null && Button(x + 251, y + 612, 216, 44, "Покинуть комнату", Vermilion))
+            if (table != null && Button(x + 251, y + 522, 216, 44, "Покинуть комнату", Vermilion))
             {
                 Settings(false);
                 Leave();
