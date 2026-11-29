@@ -109,6 +109,17 @@ namespace Carousel
             if (PlayControls.FullscreenPressed()) ToggleFullscreen();
             if (captured && !PlayControls.Focused)
                 Settings(true);
+            if (shop && PlayControls.Key(PlayControls.Escape))
+            {
+                shop = false;
+                return;
+            }
+            if (LiveView && !options && table.mode == "madness" && PlayControls.Key('B') && (!shop || chosen != 6))
+            {
+                shop = !shop;
+                Grab(false);
+                allowInputAt = Time.realtimeSinceStartup + .2f;
+            }
             if (PlayControls.Key(PlayControls.Escape))
             {
                 if (binding >= 0)
@@ -134,8 +145,8 @@ namespace Carousel
                 return;
             }
 
-            bool play = LiveView && !options && PlayControls.Focused;
-            int lean = play && captured && table.mode == "madness"
+            bool play = LiveView && !shop && !options && PlayControls.Focused;
+            int lean = play && captured && table.mode == "madness" && table.global != "freeze"
                 ? (PlayControls.Key('E', true) ? 1 : 0) - (PlayControls.Key('Q', true) ? 1 : 0) : 0;
             if (lean != sentLean)
             {
@@ -250,17 +261,18 @@ namespace Carousel
         void ViewHUD()
         {
             bool own = table.turn == me;
+            if (table.mode == "madness") WalletHUD();
             Fill(22, 20, 300, 64, Dark);
             Label(36, 25, 266, 22, "КАРУСЕЛЬ  /  РАУНД " + table.round, 15, Gold, true);
             Label(36, 48, 270, 27, own ? "Ваш ход" : "Ход соперника", 20, Paper, true);
             float cx = width / 2, cy = height / 2;
-            int color = !stage.Blackout && target != 0 && own ? Gold : Paper;
+            int color = !stage.Hidden && target != 0 && own ? Gold : Paper;
             Fill(cx - 9, cy - 1, 5, 2, color);
             Fill(cx + 4, cy - 1, 5, 2, color);
             Fill(cx - 1, cy - 9, 2, 5, color);
             Fill(cx - 1, cy + 4, 2, 5, color);
-            if (!stage.Blackout && target != 0)
-                Label(cx - 150, cy + 11, 300, 27, selfAim ? "Ты" : target == Stage.LampTarget ? "Люстра" : target == Stage.SpeakerTarget ? "Колонка" : table.Find(target)?.name, 17, Paper, true, TextAnchor.MiddleCenter);
+            if (!stage.Hidden && target != 0)
+                Label(cx - 150, cy + 11, 300, 27, selfAim ? "Ты" : target == Stage.BombTarget ? "Таймер" : target == Stage.LampTarget ? "Люстра" : target == Stage.SpeakerTarget ? "Колонка" : table.Find(target)?.name, 17, Paper, true, TextAnchor.MiddleCenter);
             if (!string.IsNullOrEmpty(notice))
                 Label(36, 93, width - 72, 28, notice, 15, Paper);
         }

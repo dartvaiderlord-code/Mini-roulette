@@ -32,6 +32,20 @@ namespace Carousel
             0x563C2E
         };
         public readonly Transform Root, Torso, Head, Hand;
+        Transform helmet;
+        public void SetHelmet(bool equipped)
+        {
+            if (!helmet && equipped)
+            {
+                helmet = Group(Head, "Каска", Vector3.zero);
+                Ball(helmet,V(0,.086f,.004f),V(.47f,.38f,.47f),0x535D37);
+                Box(helmet,V(0,.049f,.210f),V(.39f,.09f,.056f),0x606B42);
+                Box(helmet,V(0,-.079f,.208f),V(.39f,.115f,.06f),0x465334);
+                foreach (int side in new[]{-1,1})
+                    Box(helmet,V(side*.183f,-.012f,.201f),V(.039f,.085f,.065f),0x52603B);
+            }
+            if (helmet) helmet.gameObject.SetActive(equipped);
+        }
         public int LeanDirection { get; set; }
         public float Roll { get; private set; }
         public bool Fallen { get; private set; }

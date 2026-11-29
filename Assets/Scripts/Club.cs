@@ -90,7 +90,9 @@ namespace Carousel
             link = null;
             table = null;
             me = target = watch = lastShot = spinSequence = 0;
-            options = false;
+            options = shop = false;
+            stage.Blind = stage.Night = stage.Sick = false;
+            seenLoaves = 0;
             binding = -1;
             Grab(false);
             chooseMode = false;
@@ -107,6 +109,7 @@ namespace Carousel
             link?.Dispose();
             if (deck != null) { ResetRadio(false); deck.Dispose(); }
             if (stage) stage.ReleaseCast();
+            ReleaseShopIcons();
             ModelLibrary.Release();
         }
 
@@ -170,6 +173,8 @@ namespace Carousel
                     string destination = s.shot.target == Stage.LampTarget ? "люстра" : s.shot.target == Stage.SpeakerTarget ? "колонка" : victim?.name ?? "мимо";
                     string result = !s.shot.hit ? "  •  пусто" : s.shot.target == 0 ? "" : "  •  попадание";
                     lastMove = (actor?.name ?? "Игрок") + " → " + destination + result;
+                    if (s.shot.effect == "book") lastMove = "Запись в тетради · " + destination;
+                    if (s.shot.effect == "timeout" || s.shot.effect == "explosion") lastMove = "Бомба взорвалась";
                 }
 
                 if (s.phase == "lobby")
@@ -181,6 +186,18 @@ namespace Carousel
                 if (table == null || table.revision != s.revision) pending = false;
                 me = e.me;
                 table = s;
+                var local = s.Find(me);
+                if (local.loaves > seenLoaves)
+                {
+                    PlayerPrefs.SetInt("goldLoaves", PlayerPrefs.GetInt("goldLoaves") + local.loaves - seenLoaves);
+                    PlayerPrefs.Save();
+                }
+                seenLoaves = local.loaves;
+                stage.Blind = local.alive && local.blind;
+                stage.Night = local.alive && local.night;
+                stage.Sick = local.alive && local.sick;
+                if (s.phase != "match" || !local.alive) shop = false;
+                bombTime = Time.realtimeSinceStartup + (s.bombEnd - e.clock)/1000f - line.Age;
                 AcceptStation(e, line.Age);
                 notice = "";
                 if (target > 0 && (s.Find(target) == null || !s.Find(target).alive))
@@ -319,7 +336,11 @@ namespace Carousel
             GUI.matrix = Matrix4x4.Scale(V(scale, scale, 1));
             width = Screen.width / scale;
             height = Screen.height / scale;
-            if (options && radioPanel)
+            if (stage.Blackout && stage.Night && !stage.Hidden)
+                RectFill(0,0,width,height,new Color(.03f,.66f,.09f,.53f));
+            if (shop)
+                ShopUI();
+            else if (options && radioPanel)
                 RadioUI();
             else if (options)
                 OptionsUI();
@@ -329,13 +350,14 @@ namespace Carousel
                 ViewHUD();
             else
                 MatchUI();
-            if (!stage.Blackout && stage.Pulse > 0 && !mild)
+            if (table?.mode == "madness" && table.phase == "match" && !shop && !options) RoundHUD();
+            if (!stage.Hidden && stage.Pulse > 0 && !mild)
             {
                 float a = stage.Pulse * (.24f + .09f * Mathf.Sin(stage.Pulse * 16));
                 RectFill(0, 0, width, height, new Color(.76f, .08f, .12f, a));
             }
 
-            if (!stage.Blackout && stage.Flash > 0 && !mild)
+            if (!stage.Hidden && stage.Flash > 0 && !mild)
                 RectFill(0, 0, width, height, new Color(1f, .91f, .71f, stage.Flash * .56f));
 
             GUI.matrix = matrix;
@@ -348,6 +370,8 @@ namespace Carousel
             Fill(x + 2, y + 2, 363, 101, Sea);
             Label(x + 22, y + 12, 320, 26, "ИГРОВОЙ КЛУБ", 15, Paper, true);
             Label(x + 20, y + 34, 330, 61, "КАРУСЕЛЬ", 49, Paper, true);
+            ItemIcon("loaf", x+265,y+12,32);
+            Label(x+302,y+12,55,32,PlayerPrefs.GetInt("goldLoaves").ToString(),19,Paper,true);
             x += 22;
             y += 117;
             if (link != null)
@@ -452,7 +476,7 @@ namespace Carousel
             int n = table.players.Length;
             float y = height - 190;
             Panel(22, y, width - 44, 166);
-            string title = lobby ? "Участники  ·  " + n + " / 5" : end ? "Победитель  ·  " + (table.Find(table.winner)?.name ?? "—") : "Наблюдение";
+            string title = lobby ? "Участники  ·  " + n + " / 5" : end ? (table.winner < 0 ? "Никто не выжил" : "Победитель  ·  " + table.Find(table.winner)?.name) : "Наблюдение";
             Label(42, y + 9, width * .55f, 38, title, 26, Dark, true);
             Label(width * .5f, y + 14, width * .5f - 44, 28, string.IsNullOrEmpty(notice) ? lastMove : notice, 16, Muted, false, TextAnchor.MiddleRight);
             float left = 42;
@@ -478,7 +502,7 @@ namespace Carousel
             }
             else if (end)
             {
-                Label(left, y + 105, 560, 36, "За столом остался один участник", 18);
+                Label(left, y + 105, 560, 36, table.winner < 0 ? "Таймер взорвался" : "Партия завершена", 18);
                 if (me == table.host && Button(width - 256, y + 104, 211, 40, "Вернуться в лобби", Sea, !pending))
                     Action("lobby");
             }

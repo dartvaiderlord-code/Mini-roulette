@@ -29,6 +29,9 @@ func resolveDodge(g *Room, actor, target, seenLean int) int {
 
 func (g *Room) setLean(id, direction int) string {
 	p := g.byID(id)
+	if g.Global == "freeze" && direction != 0 {
+		return "Заморозка до конца раунда"
+	}
 	if g.Phase != "match" || !modes[g.Mode].allowLean || p == nil || !p.Alive || direction < -1 || direction > 1 {
 		return "Наклон недоступен"
 	}

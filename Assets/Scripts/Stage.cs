@@ -19,11 +19,29 @@ namespace Carousel
         readonly List<AimSurface.Instance> lampParts = new List<AimSurface.Instance>();
         readonly Vector3 lampMount = V(0, 5.99f, 0);
         int litLayers;
+        public bool Blind, Night, Sick;
+        float flashUntil;
+        public const int BombTarget = -13;
+        static readonly Vector3 BombBase = V(0,1.09f,0);
+        Transform bomb;
+        public bool Hidden => Blind || Blackout && !Night && Time.time >= flashUntil;
+
+        void BuildTimer()
+        {
+            bomb = Group(transform, "Таймер", BombBase);
+            Box(bomb,V(0,.074f,0),V(.55f,.148f,.39f),0x5C4940);
+            Box(bomb,V(0,.16f,0),V(.50f,.055f,.35f),0x303F44);
+            Box(bomb,V(0,.195f,.08f),V(.34f,.024f,.074f),0xEFAB44);
+            for (int i=0;i<6;i++)
+                Box(bomb,V((i%3-1)*.085f,.198f,-.02f-i/3*.065f),V(.058f,.018f,.045f),Cream);
+            bomb.gameObject.SetActive(false);
+        }
+
 
         public void SetBlackout(bool dark)
         {
             Blackout = dark;
-            Eye.cullingMask = dark ? 0 : litLayers;
+            Eye.cullingMask = Hidden ? 0 : litLayers;
             Eye.backgroundColor = Ink(dark ? 0x000000 : 0xF8D8A2);
         }
 
@@ -76,6 +94,7 @@ namespace Carousel
             sun.intensity = 1.07f;
             sun.shadows = LightShadows.Soft;
             Room();
+            BuildTimer();
             var fixture = ModelLibrary.Load("Chandelier");
             var mount = Group(transform, "Люстра", lampMount);
             fixture.CollectSurfaces(fixture.Attach("fixture", mount), lampParts);
@@ -94,7 +113,7 @@ namespace Carousel
             flashLamp = flash.gameObject.AddComponent<Light>();
             flashLamp.type = LightType.Point;
             flashLamp.color = Ink(0xFFC16A);
-            flashLamp.range = 2.5f;
+            flashLamp.range = 16f;
             flash.gameObject.SetActive(false);
             burst = new Burst(transform);
             cameraBase = V(.25f, 4.75f, -7.5f);
@@ -241,6 +260,8 @@ namespace Carousel
             active = 0;
             propTarget = 0;
             queued = null;
+            flashUntil = 0;
+            bomb.gameObject.SetActive(false);
             step = spinUntil = Pulse = Flash = shake = recoil = 0;
             spillAt = -1;
             for (int i = 0; i < seats.Length; i++)
@@ -255,8 +276,9 @@ namespace Carousel
 
         public void Show(TableState state, bool play)
         {
+            bomb.gameObject.SetActive(state.bombEnd > 0);
             foreach (var seat in state.players)
-                if (cast.TryGetValue(seat.id, out var seated)) seated.LeanDirection = seat.lean;
+                if (cast.TryGetValue(seat.id, out var seated)) { seated.LeanDirection = seat.lean; seated.SetHelmet(seat.helmet && seat.alive); }
             active = state.turn;
             var shot = state.shot;
             if (play && shot != null)
@@ -279,7 +301,8 @@ namespace Carousel
                 SetBlackout(state.lightsOut);
 
             foreach (var p in state.players)
-                if (!p.alive && !(queued != null && queued.hit && queued.target == p.id) && cast.TryGetValue(p.id, out var f))
+                if (!p.alive && !(queued != null && (queued.effect == "timeout" || queued.effect == "explosion" ||
+                    queued.target == p.id && (queued.hit || queued.effect == "book"))) && cast.TryGetValue(p.id, out var f))
                     f.Drop(false, null, burst);
         }
 
@@ -289,11 +312,29 @@ namespace Carousel
                 return;
             var shot = queued;
             queued = null;
+            if (shot.effect == "timeout" || shot.effect == "explosion")
+            {
+                speaker.PlayOneShot(pop,1);
+                speaker.PlayOneShot(scatter,.8f);
+                var random = new System.Random(shot.seed);
+                foreach (var person in cast.Values)
+                    if (!person.Fallen) person.Drop(true, random, burst);
+                shake = Pulse = 1;
+                if (shot.hit) flashUntil = Time.time + .1f;
+                return;
+            }
+            if (shot.effect == "book")
+            {
+                if (cast.TryGetValue(shot.target,out var victim))
+                    victim.Drop(true,new System.Random(shot.seed),burst);
+                speaker.PlayOneShot(fracture,.55f);
+                return;
+            }
             if (shot.effect == "lamp") SetBlackout(true);
             speaker.PlayOneShot(shot.hit ? pop : click, shot.hit ? .8f : .6f);
-            if (shot.hit) { recoil = 1; Flash = 1; }
+            if (shot.hit) { recoil = 1; Flash = 1; flashUntil = Time.time + .1f; }
             if (shot.hit && shot.target == SpeakerTarget) speaker.PlayOneShot(scatter, .56f);
-            if (shot.hit && cast.TryGetValue(shot.target, out var target))
+            if (shot.hit && shot.effect == "burst" && cast.TryGetValue(shot.target, out var target))
             {
                 var spray = new System.Random(shot.seed ^ 0x16a7);
                 foreach (var participant in cast.Values)
@@ -329,9 +370,9 @@ namespace Carousel
                 balloonStands[i].localRotation = Quaternion.Euler(Mathf.Sin(Time.time * .73f + i) * 1.4f, i * 67, Mathf.Cos(Time.time * .87f + i) * 1.7f);
             float dt = Mathf.Min(Time.deltaTime, .1f);
             recoil = Mathf.Max(0, recoil - dt * 4.8f);
-            flash.gameObject.SetActive(recoil > .48f);
-            if (recoil > .48f)
-                flashLamp.intensity = recoil * 4.5f;
+            flash.gameObject.SetActive(Time.time < flashUntil);
+            flashLamp.intensity = Mild ? 2 : 8;
+            Eye.cullingMask = Hidden ? 0 : litLayers;
             var attention = cast.TryGetValue(active, out var actor) ? actor.Head.position : cameraBase;
             foreach (var f in cast)
                 f.Value.Pose(f.Key == active, Time.time, f.Key == active ? Vector3.zero : attention);
@@ -380,6 +421,7 @@ namespace Carousel
                 dir = lastDirection;
             if (Time.time < step && cast.TryGetValue(propTarget, out var target))
                 dir = target.Head.position - pos;
+            if (Time.time < step && propTarget == BombTarget) dir = BombBase - pos;
             if (Time.time < step && propTarget == LampTarget) dir = lampMount - Vector3.up - pos;
             if (Time.time < step && propTarget == SpeakerTarget) dir = cabinet.position + Vector3.up * 1.35f - pos;
             PositionProp(pos, dir, holder);

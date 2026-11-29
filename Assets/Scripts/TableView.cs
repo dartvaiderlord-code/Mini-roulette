@@ -51,7 +51,7 @@ namespace Carousel
             yaw = (yaw + horizontal) % 360;
             pitch = Math.Max(-76, Math.Min(76, pitch + vertical));
             Eye.transform.position = player.Head.position + Vector3.up * .045f;
-            Eye.transform.rotation = Quaternion.Euler(pitch, yaw, player.Roll);
+            Eye.transform.rotation = Quaternion.Euler(pitch + (Sick ? 2.7f * Mathf.Sin(Time.time * 1.9f) : 0), yaw + (Sick ? 4 * Mathf.Sin(Time.time * 1.4f) : 0), player.Roll);
             Eye.fieldOfView = FieldOfView;
         }
 
@@ -75,6 +75,11 @@ namespace Carousel
                     nearest = hit;
                     target = entry.Key;
                 }
+            }
+            if (bomb.gameObject.activeSelf)
+            {
+                float hit = AimSurface.BoxDistance(eye, ray, BombBase - V(.28f,0,.20f), BombBase + V(.28f,.23f,.20f));
+                if (hit < nearest) { nearest = hit; target = BombTarget; }
             }
             float speakerHit = SpeakerDistance(eye, ray);
             if (speakerHit < nearest) { nearest = speakerHit; target = SpeakerTarget; }
@@ -129,12 +134,12 @@ namespace Carousel
                 float dip = Mathf.Sin(blend * Mathf.PI);
                 var restPose = V(.26f * framing, -.145f * framing + .035f * tilt, .71f - .045f * recoil);
                 // The sleeve extends through the bottom of the frame throughout the turn.
-                var selfPose = V(.083f, -.41f, .85f);
+                var selfPose = V(.055f, -.43f, .82f);
                 float scale = Mathf.Lerp(1, framing, blend);
                 viewRig.localScale = V(scale, scale, 1);
                 prop.localPosition = Vector3.Lerp(restPose, selfPose, blend) - Vector3.up * (.26f * framing * dip);
-                prop.localRotation = Quaternion.Euler(Mathf.Lerp(-4 - 9 * tilt, -24, blend) - 13 * recoil,
-                    -26 - 135 * blend, Mathf.Lerp(-8 - 22 * tilt, -11, blend));
+                prop.localRotation = Quaternion.Euler(Mathf.Lerp(-4 - 9 * tilt, -33, blend) - 13 * recoil,
+                    -26 - 149 * blend, Mathf.Lerp(-8 - 22 * tilt, -11, blend));
                 return;
             }
 

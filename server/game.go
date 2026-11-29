@@ -46,6 +46,7 @@ type Device struct {
 }
 
 type Player struct {
+	Wallet
 	Lean      int    `json:"lean"`
 	ID        int    `json:"id"`
 	Name      string `json:"name"`
@@ -64,6 +65,7 @@ type Shot struct {
 	Effect    string      `json:"effect"`
 }
 type State struct {
+	RoundRules
 	Mode            string    `json:"mode"`
 	LightsOut       bool      `json:"lightsOut"`
 	Radio           *station  `json:"radio"`
@@ -82,6 +84,7 @@ type State struct {
 type Room struct {
 	State
 	rng         *rand.Rand
+	bombOwner   int
 	device      Device
 	serial      int
 	seated      bool
@@ -125,6 +128,9 @@ func (g *Room) join(name string, bot bool) (*Player, string) {
 	}
 	g.serial++
 	p := &Player{ID: g.serial, Name: name, Bot: bot, Alive: true, Connected: true}
+	if g.Mode == madnessMode {
+		p.Cash = 2000
+	}
 	g.Players = append(g.Players, p)
 	if g.Host == -1 && !bot {
 		g.Host = p.ID
@@ -145,7 +151,7 @@ func (g *Room) start(id int) string {
 	g.Phase = "match"
 	g.Turn = g.Players[g.rng.Intn(len(g.Players))].ID
 	g.Round = 1
-	g.device.Magazine.Refill(g.rng, g.device.Load)
+	g.beginRound()
 	g.SpinSeq, g.SpinActor = 0, 0
 	g.Shot = nil
 	g.Winner = -1
@@ -163,14 +169,13 @@ func (g *Room) survivors() int {
 }
 func (g *Room) settle(actor int, pass bool) {
 	if g.survivors() <= 1 {
-		g.Phase = "end"
-		g.Turn = -1
-		g.Winner = -1
+		winner := -1
 		for _, p := range g.Players {
 			if p.Alive {
-				g.Winner = p.ID
+				winner = p.ID
 			}
 		}
+		g.finish(winner)
 		return
 	}
 	if !pass {
@@ -181,7 +186,11 @@ func (g *Room) settle(actor int, pass bool) {
 		i++
 	}
 	for n := 1; n <= len(g.Players); n++ {
-		p := g.Players[(i+n)%len(g.Players)]
+		offset := n
+		if g.Reverse {
+			offset = -n
+		}
+		p := g.Players[(i+offset+len(g.Players))%len(g.Players)]
 		if p.Alive {
 			g.Turn = p.ID
 			return
@@ -202,15 +211,27 @@ func (g *Room) move(id, target, revision int, spin bool) string {
 	if g.Phase != "match" || revision != g.Revision || id != g.Turn {
 		return "Ход уже изменился"
 	}
+	if g.Global == "self" && target != id {
+		return "В этом раунде можно выбрать только себя"
+	}
+	bomb := target == bombTarget && g.BombEnd != 0
 	p := g.byID(target)
 	lamp := target == lampTarget && !g.LightsOut
 	box := target == speakerTarget && !g.Radio.Broken
-	if !box && !lamp && target != missTarget && (p == nil || !p.Alive) {
+	if !bomb && !box && !lamp && target != missTarget && (p == nil || !p.Alive) {
 		return "Выберите участника в игре"
 	}
 	charge, hit := g.device.Magazine.Activate(g.rng, spin)
 	g.Revision++
 	g.Shot = &Shot{Seq: g.Revision, Actor: id, Target: target, Spin: spin, Hit: hit, Seed: int(g.rng.Int31n(1 << 30)), Effect: charge.Effect}
+	if g.Mode == madnessMode && id == target {
+		p.Cash += 100
+	}
+	if hit && bomb {
+		g.Shot.Effect = "explosion"
+		g.explode(id)
+		return ""
+	}
 	if hit && box {
 		g.Radio.Broken = true
 		g.Radio.Seq++
@@ -220,14 +241,25 @@ func (g *Room) move(id, target, revision int, spin bool) string {
 		g.Shot.Effect = "lamp"
 	} else if hit && target == missTarget {
 		g.Shot.Effect = "miss"
+	} else if hit && p.Helmet {
+		p.Helmet = false
+		g.Shot.Effect = "helmet"
 	} else if hit {
-		p.Alive = false
+		g.eliminate(p, id)
 	}
 	g.settle(id, hit || target != id)
 	if hit && g.Phase == "match" {
-		g.device.Magazine.Refill(g.rng, g.device.Load)
-		if p != nil {
+		dead := p != nil && !p.Alive
+		if g.FixedRing {
+			if g.device.Magazine.(*Ring).remaining() == 0 {
+				g.Round++
+				g.beginRound()
+			}
+		} else if dead {
 			g.Round++
+			g.beginRound()
+		} else if r, ok := g.device.Magazine.(*Ring); !ok || r.remaining() == 0 {
+			g.device.Magazine.Refill(g.rng, g.device.Load)
 		}
 	}
 	for _, reward := range modes[g.Mode].rewards {
@@ -253,10 +285,21 @@ func (g *Room) botTurn() {
 		}
 	}
 	target := targets[g.rng.Intn(len(targets))]
+	if g.Mode == madnessMode {
+		if !p.Helmet && p.Cash >= 2000 && g.rng.Intn(4) == 0 {
+			g.buy(p.ID, g.Revision, "helmet", "")
+		}
+		if (p.Sick || p.Blind) && p.Cash >= 1500 {
+			g.buy(p.ID, g.Revision, "milk", "")
+		}
+		if g.Global == "self" {
+			target = p.ID
+		}
+	}
 	seenLean := g.byID(target).Lean
 	if target != p.ID {
 		// Sometimes a bot tracks the old upright position or guesses wrong in the dark.
-		if g.LightsOut && g.rng.Intn(3) != 0 {
+		if (p.Blind || g.LightsOut && !p.Night || p.Sick) && g.rng.Intn(3) != 0 {
 			target = missTarget
 		}
 		if seenLean != 0 && g.rng.Intn(2) == 0 {
@@ -278,6 +321,13 @@ func (g *Room) returnLobby(id int) string {
 		}
 	}
 	g.Players = seats
+	g.RoundRules = RoundRules{}
+	for _, p := range g.Players {
+		p.Night = false
+		p.Helmet = false
+		p.Blind = false
+		p.Sick = false
+	}
 	g.Phase = "lobby"
 	g.repairRadio()
 	g.LightsOut = false

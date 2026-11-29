@@ -237,6 +237,9 @@ func (t *table) radioClock() {
 	ticker := time.NewTicker(200 * time.Millisecond)
 	for now := range ticker.C {
 		t.Lock()
+		if t.game.expireBomb(now.UnixMilli()) {
+			t.notify()
+		}
 		if len(t.peers) > 0 && t.game.radioDue(now.UnixMilli()) {
 			t.notify()
 		}

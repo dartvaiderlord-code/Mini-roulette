@@ -101,7 +101,16 @@ func (t *table) handle(c *client, q command) {
 			}
 		}
 	} else {
+		if g.expireBomb(time.Now().UnixMilli()) {
+			t.notify()
+		}
 		switch q.Type {
+		case "buy":
+			err = g.buy(c.id, q.Revision, q.Mode, q.Name)
+			if err == "" {
+				t.notify()
+				return
+			}
 		case "station":
 			err = g.changeRadio(c.id, q.Mode)
 			if err == "" {
@@ -225,7 +234,7 @@ func main() {
 			nextPose := time.Now()
 			for now := range tick.C {
 				t.Lock()
-				if modes[t.game.Mode].allowLean && t.game.Phase == "match" && now.After(nextPose) {
+				if modes[t.game.Mode].allowLean && t.game.Global != "freeze" && t.game.Phase == "match" && now.After(nextPose) {
 					changed := false
 					for _, p := range t.game.Players {
 						if p.Bot && p.Alive {

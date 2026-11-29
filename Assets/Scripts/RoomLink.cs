@@ -15,7 +15,8 @@ namespace Carousel
     [Serializable]
     public class Seat
     {
-        public int id, lean;
+        public int id, lean, cash, loaves;
+        public bool helmet, night, blind, sick;
         public string name;
         public bool bot, alive, connected;
     }
@@ -32,7 +33,9 @@ namespace Carousel
     [Serializable]
     public class TableState
     {
-        public string phase, mode;
+        public string phase, mode, global;
+        public bool boosted, reverse, fixedRing;
+        public long bombEnd;
         public bool lightsOut;
         public int revision, round, turn, winner, host, spinSeq, spinActor;
         public bool independentSpin;
