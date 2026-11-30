@@ -11,7 +11,7 @@
   <ItemGroup>
     <PackageReference Include="Raylib-cs" Version="7.0.2"/>
     <Compile Include="../Assets/Scripts/*.cs" Link="Game/%(Filename)%(Extension)"/>
-    <Content Include="../Assets/Resources/Audio/*.ogg" Link="Resources/Audio/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
+    <Content Include="../Assets/Resources/Audio/*.ogg;../Assets/Resources/Audio/*.wav" Link="Resources/Audio/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include="../Assets/StreamingAssets/Models/*" Exclude="../Assets/StreamingAssets/Models/*.meta" Link="Models/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include="../Assets/StreamingAssets/Audio-Credits.txt" Link="Resources/Audio-Credits.txt" CopyToOutputDirectory="PreserveNewest"/>
     <Content Include="../Assets/StreamingAssets/Music/*.ogg" Link="Music/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest"/>

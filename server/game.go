@@ -68,6 +68,7 @@ type Shot struct {
 }
 type State struct {
 	RoundRules
+	Boosted         bool      `json:"boosted"`
 	Mode            string    `json:"mode"`
 	LightsOut       bool      `json:"lightsOut"`
 	Radio           *station  `json:"radio"`
@@ -224,7 +225,7 @@ func (g *Room) move(id, target, revision int, spin, body bool) string {
 	g.Revision++
 	g.Shot = &Shot{Body: body && target != id && p != nil, Seq: g.Revision, Actor: id, Target: target, Spin: spin, Hit: hit, Seed: int(g.rng.Int31n(1 << 30)), Effect: charge.Effect}
 	if g.Mode == madnessMode && id == target {
-		p.Cash += 300
+		p.earn(300)
 	}
 	if hit && bomb {
 		g.Shot.Effect = "explosion"
@@ -291,10 +292,13 @@ func (g *Room) botTurn() {
 	}
 	target := targets[g.rng.Intn(len(targets))]
 	if g.Mode == madnessMode {
+		if p.Wounded && p.Cash >= prices["medkit"] {
+			g.buy(p.ID, g.Revision, "medkit", "")
+		}
 		if !p.Helmet && p.Cash >= 2000 && g.rng.Intn(4) == 0 {
 			g.buy(p.ID, g.Revision, "helmet", "")
 		}
-		if (p.Sick || p.Blind || p.Frozen) && p.Cash >= 1500 {
+		if (p.Sick || p.Blind) && p.Cash >= 1500 {
 			g.buy(p.ID, g.Revision, "milk", "")
 		}
 		if g.Global == "self" {

@@ -11,7 +11,9 @@ namespace Carousel
     {
         bool shop;
         int chosen, seenLoaves;
-        float bombTime;
+        float bombTime, healUntil, creditStarted;
+        int creditAmount;
+        const float CreditDuration = 1.25f, HealDuration = 1.5f;
         string victimName = "";
         static readonly (string id,string title,int cost,string description)[] Goods = {
             ("add","Добавить патрон",700,"Занимает случайное свободное место в барабане."),
@@ -20,13 +22,14 @@ namespace Carousel
             ("helmet","Каска",2000,"Выдерживает одно попадание, в том числе по себе."),
             ("reverse","Карта разворота",1000,"Меняет направление передачи хода."),
             ("vodka","Водка",1000,"У случайного соперника до конца раунда качается прицел."),
-            ("coolant","Охлаждающая жидкость",1500,"Ослепляет случайного соперника до конца раунда."),
-            ("milk","Ведро молока",1500,"Снимает личную заморозку, слепоту и тошноту."),
+            ("coolant","Незамерзайка",1500,"Ослепляет случайного соперника до конца раунда."),
+            ("milk","Ведро молока",1500,"Снимает слепоту и тошноту."),
             ("book","Тетрадь смерти",4750,"Введите ник живого соперника."),
             ("bomb","Бомба",1700,"Через 40 секунд погибнут все. Попадание ускоряет взрыв."),
             ("all","All in",2000,"Шесть патронов сохраняют позиции до расходования."),
-            ("chaos","Ещё больше БЕЗУМИЯ",2500,"Шанс события для всех: 10% → 50% со следующего раунда до конца партии."),
+            ("chaos","Ещё больше БЕЗУМИЯ",2500,"Шанс события для всех: 10% → 50% со следующего раунда до закрытия комнаты."),
             ("snow","Снежок",900,"До конца раунда случайный соперник теряет возможность наклоняться."),
+            ("medkit","Аптечка",1000,"Лечит ранение туловища. Снова можно пережить одно попадание в корпус."),
             ("loaf","Золотой батон",5000,"Немедленная победа и батон в личную коллекцию.")
         };
         static string EventName(string id)
@@ -47,35 +50,75 @@ namespace Carousel
 
 #if CAROUSEL_PORTABLE
         readonly Dictionary<string,R.Texture2D> icons = new Dictionary<string,R.Texture2D>();
-        void DrawShopImage(string id,float x,float y,float w,float h)
+        void DrawShopImage(string id,float x,float y,float w,float h,Color tint)
         {
             if (!icons.TryGetValue(id,out var icon))
                 icons[id] = icon = R.Raylib.LoadTexture(System.IO.Path.Combine(AppContext.BaseDirectory,"Resources","Shop",id+".png"));
             float scale = GUI.matrix.s;
             R.Raylib.DrawTexturePro(icon,new R.Rectangle(0,0,icon.Width,icon.Height),
-                new R.Rectangle(x*scale,y*scale,w*scale,h*scale),System.Numerics.Vector2.Zero,0,R.Color.White);
+                new R.Rectangle(x*scale,y*scale,w*scale,h*scale),System.Numerics.Vector2.Zero,0,new R.Color(tint.r,tint.g,tint.b,tint.a));
         }
         void ReleaseShopIcons() { foreach(var icon in icons.Values) R.Raylib.UnloadTexture(icon); }
 #else
         readonly Dictionary<string,Texture2D> icons = new Dictionary<string,Texture2D>();
-        void DrawShopImage(string id,float x,float y,float w,float h)
+        void DrawShopImage(string id,float x,float y,float w,float h,Color tint)
         {
             if (!icons.TryGetValue(id,out var icon)) icons[id] = icon = Resources.Load<Texture2D>("Shop/"+id);
+            var previous = GUI.color;
+            GUI.color = tint;
             GUI.DrawTexture(new Rect(x,y,w,h),icon);
+            GUI.color = previous;
         }
         void ReleaseShopIcons() { icons.Clear(); }
 #endif
-        void ItemIcon(string id,float x,float y,float size) => DrawShopImage(id,x,y,size,size);
+        void ItemIcon(string id,float x,float y,float size) => DrawShopImage(id,x,y,size,size,Color.white);
 
-        void WalletHUD()
+        void TrackWallet(Seat previous, Seat current, string phase)
         {
-            var seat=table.Find(me);
-            Fill(22,height-67,204,47,Dark);
-            Label(36,height-65,115,42,"$"+seat.cash,26,Gold,true);
-            Label(146,height-65,85,42,PlayControls.Name(keys[5])+" · магазин",14,Paper);
+            float now = Time.realtimeSinceStartup;
+            if (phase == "lobby") { creditAmount = 0; healUntil = 0; return; }
+            int earned = current.earned - (previous?.earned ?? 0);
+            if (earned > 0)
+            {
+                if (now - creditStarted >= CreditDuration) creditAmount = 0;
+                creditAmount += earned;
+                creditStarted = now;
+            }
+            if (phase == "match" && previous != null && previous.wounded && !current.wounded && current.alive)
+                healUntil = now + HealDuration;
+        }
+
+        void HealthVignette(Seat seat)
+        {
+            float now = Time.realtimeSinceStartup;
+            if (seat.wounded)
+            {
+                float alpha = mild ? .38f : .57f + .22f * Mathf.Sin(now * 4.8f);
+                DrawShopImage("vignette",0,0,width,height,new Color(.92f,.045f,.07f,alpha));
+            }
+            else if (now < healUntil)
+            {
+                float fade = (healUntil - now) / HealDuration;
+                DrawShopImage("vignette",0,0,width,height,new Color(.13f,.95f,.37f,fade));
+            }
+        }
+
+        void WalletHUD(bool playing)
+        {
+            var seat = table.Find(me);
+            float y = playing ? height-67 : height-255;
+            float progress = Math.Min(1,(Time.realtimeSinceStartup-creditStarted)/CreditDuration);
+            bool incoming = progress < 1 && creditAmount > 0;
+            Fill(22,y,playing ? 204 : 145,47,Dark);
+            int cash = incoming ? Math.Max(0,seat.cash-creditAmount) : seat.cash;
+            Label(36,y+2,115,42,"$"+cash,26,Gold,true);
+            if (incoming)
+                Label(36,y-38+28*progress*progress,125,29,"+$"+creditAmount,21,0x78EF95,true);
+            if (!playing) return;
+            Label(146,y+2,85,42,PlayControls.Name(keys[5])+" · магазин",14,Paper);
             string status=(seat.helmet ? "Каска   " : "")+(seat.night ? "ПНВ   " : "")+
                 (seat.blind ? "Слепота   " : "")+(seat.sick ? "Тошнота   " : "")+(seat.frozen ? "Заморозка" : "");
-            Label(30,height-105,500,32,status,17,Paper,true);
+            Label(30,y-(incoming ? 72 : 38),500,32,status,17,Paper,true);
         }
 
         void RoundHUD()
@@ -109,14 +152,14 @@ namespace Carousel
                 if(Button(left,top,w,h,"",tint)) chosen=i;
                 ItemIcon(item.id,left+6,top,loaf?68:39);
                 Label(left+(loaf?88:52),top,w-150,h,item.title,loaf?25:17,loaf?0xFFDB84:Paper,true);
-                Label(left+w-100,top,87,h,"$"+item.cost,loaf?21:16,Gold,true,TextAnchor.MiddleRight);
+                Label(left+w-100,top,87,h,item.id=="chaos" && table.boosted ? "Активно" : "$"+item.cost,loaf?21:16,Gold,true,TextAnchor.MiddleRight);
             }
             var pick=Goods[chosen];
             Label(x+22,y+485,710,35,pick.description,18);
             if(pick.id=="book") victimName=Input(x+22,y+524,350,victimName,16);
             Label(x+22,y+565,715,30,notice,16,Vermilion);
             if(Button(x+20,y+603,200,43,"Закрыть",Muted)) shop=false;
-            if(Button(x+454,y+603,285,43,"Купить за $"+pick.cost,Sea,!pending && table.Find(me).cash>=pick.cost && !(pick.id=="chaos" && table.boosted)))
+            if(Button(x+454,y+603,285,43,"Купить за $"+pick.cost,Sea,!pending && table.Find(me).cash>=pick.cost && !(pick.id=="chaos" && table.boosted) && (pick.id!="medkit" || table.Find(me).wounded)))
             {
                 pending=true;
                 link.Send(new Command {type="buy", mode=pick.id, name=victimName, revision=table.revision});

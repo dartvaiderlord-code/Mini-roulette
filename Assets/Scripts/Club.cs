@@ -92,7 +92,8 @@ namespace Carousel
             me = target = watch = lastShot = spinSequence = 0;
             options = shop = false;
             stage.Blind = stage.Night = stage.Sick = false;
-            seenLoaves = 0;
+            seenLoaves = creditAmount = 0;
+            healUntil = 0;
             binding = -1;
             Grab(false);
             chooseMode = false;
@@ -186,14 +187,16 @@ namespace Carousel
 
                 if (table == null || table.revision != s.revision) pending = false;
                 me = e.me;
-                if (table != null)
+                var local = s.Find(me);
+                var previous = table?.Find(me);
+                TrackWallet(previous,local,s.phase);
+                if (previous != null)
                 {
-                    if (s.Find(me).purchases > table.Find(me).purchases) stage.PurchaseSound();
+                    if (local.purchases > previous.purchases) stage.PurchaseSound();
                     if (s.phase == "end" && s.winner > 0 && s.Find(s.winner).loaves > (table.Find(s.winner)?.loaves ?? 0))
                         stage.VictorySound();
                 }
                 table = s;
-                var local = s.Find(me);
                 if (local.loaves > seenLoaves)
                 {
                     PlayerPrefs.SetInt("goldLoaves", PlayerPrefs.GetInt("goldLoaves") + local.loaves - seenLoaves);
@@ -347,7 +350,8 @@ namespace Carousel
             if (stage.Blackout && stage.Night && !stage.Hidden)
                 RectFill(0,0,width,height,new Color(.03f,.66f,.09f,.53f));
             if (LiveView && (table.global == "freeze" || table.Find(me).frozen) && !stage.Hidden)
-                DrawShopImage("frost",0,0,width,height);
+                DrawShopImage("frost",0,0,width,height,Color.white);
+            if (LiveView && !stage.Hidden) HealthVignette(table.Find(me));
             if (shop)
                 ShopUI();
             else if (options && radioPanel)
@@ -485,6 +489,7 @@ namespace Carousel
                 return;
             }
 
+            if (!lobby && table.mode == "madness") WalletHUD(false);
             int n = table.players.Length;
             float y = height - 190;
             Panel(22, y, width - 44, 166);

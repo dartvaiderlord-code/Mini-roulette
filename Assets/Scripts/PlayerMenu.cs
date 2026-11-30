@@ -288,7 +288,7 @@ namespace Carousel
         void ViewHUD()
         {
             bool own = table.turn == me;
-            if (table.mode == "madness") WalletHUD();
+            if (table.mode == "madness") WalletHUD(true);
             Fill(22, 20, 300, 64, Dark);
             Label(36, 25, 266, 22, "КАРУСЕЛЬ  /  РАУНД " + table.round, 15, Gold, true);
             Label(36, 48, 270, 27, own ? "Ваш ход" : "Ход соперника", 20, Paper, true);

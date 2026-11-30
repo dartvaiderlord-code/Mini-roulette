@@ -70,7 +70,8 @@ namespace UnityEngine
             var clip = new AudioClip();
             if (!Raylib.IsAudioDeviceReady())
                 return clip;
-            string path = System.IO.Path.Combine(AppContext.BaseDirectory, "Resources", "Audio", name + ".ogg");
+            string path = System.IO.Path.Combine(AppContext.BaseDirectory, "Resources", "Audio", name + ".wav");
+            if (!System.IO.File.Exists(path)) path = System.IO.Path.ChangeExtension(path, ".ogg");
             clip.sound = Raylib.LoadSound(path);
             clip.loaded = Raylib.IsSoundValid(clip.sound);
             if (clip.loaded)

@@ -7,11 +7,12 @@ import (
 
 const bombTarget = -13
 
-var prices = map[string]int{"night": 2000, "helmet": 2000, "reverse": 1000, "vodka": 1000, "coolant": 1500, "milk": 1500, "book": 4750, "bomb": 1700, "snow": 900, "add": 700, "remove": 500, "all": 2000, "loaf": 5000, "chaos": 2500}
+var prices = map[string]int{"night": 2000, "helmet": 2000, "reverse": 1000, "vodka": 1000, "coolant": 1500, "milk": 1500, "book": 4750, "bomb": 1700, "snow": 900, "medkit": 1000, "add": 700, "remove": 500, "all": 2000, "loaf": 5000, "chaos": 2500}
 var globals = []string{"blind", "sick", "bomb", "zero", "grant", "all", "self", "freeze"}
 
 type Wallet struct {
 	Frozen    bool `json:"frozen"`
+	Earned    int  `json:"earned"`
 	Purchases int  `json:"purchases"`
 	Cash      int  `json:"cash"`
 	Helmet    bool `json:"helmet"`
@@ -21,7 +22,6 @@ type Wallet struct {
 	Loaves    int  `json:"loaves"`
 }
 type RoundRules struct {
-	Boosted   bool   `json:"boosted"`
 	Global    string `json:"global"`
 	Reverse   bool   `json:"reverse"`
 	BombEnd   int64  `json:"bombEnd"`
@@ -95,13 +95,18 @@ func (g *Room) applyGlobal(kind string) {
 			case "sick":
 				p.Sick = true
 			case "grant":
-				p.Cash += 4500
+				p.earn(4500)
 			case "zero":
 				p.Cash = 0
 			}
 		}
 	}
 }
+func (p *Player) earn(amount int) {
+	p.Cash += amount
+	p.Earned += amount
+}
+
 func (g *Room) armBomb(owner int) {
 	g.bombOwner = owner
 	g.BombEnd = time.Now().Add(40 * time.Second).UnixMilli()
@@ -114,7 +119,7 @@ func (g *Room) eliminate(p *Player, killer int) {
 	if g.Mode == madnessMode {
 		p.Cash = max(0, p.Cash-2000)
 		if actor := g.byID(killer); actor != nil && actor != p {
-			actor.Cash += 500
+			actor.earn(500)
 		}
 	}
 }
@@ -124,7 +129,7 @@ func (g *Room) finish(winner int) {
 	g.Turn = -1
 	g.BombEnd = 0
 	if p := g.byID(winner); p != nil && g.Mode == madnessMode {
-		p.Cash += 1000
+		p.earn(1000)
 	}
 }
 func (g *Room) explode(killer int) {
@@ -137,7 +142,7 @@ func (g *Room) explode(killer int) {
 		g.eliminate(p, 0)
 	}
 	if actor != nil {
-		actor.Cash += 500 * kills
+		actor.earn(500 * kills)
 	}
 	g.finish(-1)
 }
@@ -204,12 +209,16 @@ func (g *Room) buy(id, revision int, item, name string) string {
 		} else {
 			q.Blind = true
 		}
+	case "medkit":
+		if !p.Wounded {
+			return "Аптечка нужна при ранении"
+		}
+		p.Wounded = false
 	case "milk":
-		if !p.Sick && !p.Blind && !p.Frozen {
+		if !p.Sick && !p.Blind {
 			return "Вы здоровы"
 		}
 		p.Sick = false
-		p.Frozen = false
 		p.Blind = false
 	case "bomb":
 		if g.BombEnd != 0 {

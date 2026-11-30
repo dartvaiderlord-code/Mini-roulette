@@ -125,8 +125,8 @@ func TestRoomChancePurchase(t *testing.T) {
 	}
 	g.finish(p.ID)
 	g.returnLobby(g.Host)
-	if g.globalChance() != 10 {
-		t.Fatal("boost carried to rematch")
+	if g.start(g.Host) != "" || g.globalChance() != 50 || !g.Boosted {
+		t.Fatal("lost room boost at rematch")
 	}
 }
 
@@ -148,12 +148,45 @@ func TestSnowballAndMilk(t *testing.T) {
 	if g.buy(buyer.ID, g.Revision, "snow", "") == "" || buyer.Cash != 1600 || buyer.Purchases != 1 {
 		t.Fatal("duplicate purchase")
 	}
-	if g.buy(target.ID, g.Revision, "milk", "") != "" || target.Frozen || g.setLean(target.ID, -1) != "" {
-		t.Fatal("milk")
+	target.Sick = true
+	if g.buy(target.ID, g.Revision, "milk", "") != "" || !target.Frozen || target.Sick || g.setLean(target.ID, -1) == "" {
+		t.Fatal("snowball thawed early")
 	}
-	g.buy(buyer.ID, g.Revision, "snow", "")
 	g.beginRound()
 	if target.Frozen {
 		t.Fatal("freeze survived end of round")
+	}
+}
+
+func TestMedkitRestoresBodyHits(t *testing.T) {
+	g := match(t, 2)
+	g.Mode = madnessMode
+	actor := g.byID(g.Turn)
+	victim := g.Players[0]
+	if victim == actor {
+		victim = g.Players[1]
+	}
+	victim.Cash = 1000
+	if g.buy(victim.ID, g.Revision, "medkit", "") == "" || victim.Cash != 1000 || victim.Purchases != 0 {
+		t.Fatal("healthy purchase")
+	}
+	hitBody := func() {
+		g.Turn = actor.ID
+		g.fillRing(6)
+		if err := g.move(actor.ID, victim.ID, g.Revision, false, true); err != "" {
+			t.Fatal(err)
+		}
+	}
+	hitBody()
+	if !victim.Wounded || g.buy(victim.ID, g.Revision, "medkit", "") != "" || victim.Wounded || victim.Cash != 0 || victim.Purchases != 1 {
+		t.Fatal("heal", victim)
+	}
+	hitBody()
+	if !victim.Alive || !victim.Wounded {
+		t.Fatal("first hit after healing")
+	}
+	hitBody()
+	if victim.Alive || actor.Earned != 1500 || actor.Cash != 1500 {
+		t.Fatal("kill and victory rewards", actor, victim)
 	}
 }
